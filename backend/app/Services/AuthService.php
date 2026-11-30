@@ -154,7 +154,18 @@ class AuthService implements AuthServiceInterface
                 'user_agent' => substr($userAgent, 0, 255),
             ]);
 
-            if (($proxyResult['status'] ?? 0) === 503) {
+            $upstreamStatus = (int) ($proxyResult['status'] ?? 0);
+            $upstreamMsg = (string) ($proxyResult['message'] ?? '');
+            if (
+                $upstreamStatus >= 500
+                || str_contains($upstreamMsg, 'signature')
+                || str_contains($upstreamMsg, 'S2S')
+                || str_contains($upstreamMsg, 'Client App')
+            ) {
+                \Illuminate\Support\Facades\Log::critical('AuthService::attemptLogin: S2S or upstream IAM failure.', [
+                    'status' => $upstreamStatus,
+                    'message' => $upstreamMsg,
+                ]);
                 return 'service_unavailable';
             }
 

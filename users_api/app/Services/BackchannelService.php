@@ -44,12 +44,13 @@ class BackchannelService
      */
     protected static function dispatchToKreavana(string $path, array $payload): void
     {
-        $baseUrl = rtrim((string) env('KREAVANA_BACKEND_URL', 'https://dev.kreavana.com'), '/');
+        $baseUrl = rtrim((string) config('services.iam_clients.backend_url', 'https://dev-api.kreavana.com'), '/');
         $url = $baseUrl . $path;
 
-        $clientId = env('DEFAULT_CLIENT_ID', 'kreavana_app');
-        $clientApp = ClientApp::where('client_id', $clientId)->where('is_active', true)->first();
-        $secret = trim((string) ($clientApp?->client_secret ?? env('USERS_API_CLIENT_SECRET', '')));
+        $clientId = (string) config('services.iam_clients.default_client_id', 'kreavana_app');
+        $clientApp = ClientApp::where('client_id', $clientId)->where('is_active', true)->first()
+            ?? ClientApp::where('client_id', 'kreavana_app')->where('is_active', true)->first();
+        $secret = trim((string) ($clientApp?->client_secret ?? config('services.iam_clients.kreavana_secret', '')));
 
         if ($secret === '') {
             Log::error('BackchannelService::dispatchToKreavana aborted: client_secret is not configured.', [
@@ -73,7 +74,7 @@ class BackchannelService
                 'X-Signature' => $signature,
             ])->timeout(5);
 
-            $verifySsl = env('KREAVANA_BACKEND_VERIFY_SSL');
+            $verifySsl = config('services.iam_clients.backend_verify_ssl');
             $shouldVerify = $verifySsl !== null
                 ? filter_var($verifySsl, FILTER_VALIDATE_BOOLEAN)
                 : app()->environment('production');

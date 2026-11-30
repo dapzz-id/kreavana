@@ -318,4 +318,27 @@ class MfaTotpSecurityTest extends TestCase
             ->postJson('/api/v1/auth/mfa/verify', $afterBurnPayload)
             ->assertStatus(401);
     }
+
+    public function test_client_app_seeder_syncs_both_kreavana_app_and_custom_default_client_id_secrets(): void
+    {
+        ClientApp::where('client_id', 'kreavana_app')->update([
+            'client_secret' => str_repeat('0', 64),
+        ]);
+
+        config([
+            'services.iam_clients.default_client_id' => 'kreavana_dev_app',
+            'services.iam_clients.kreavana_secret' => $this->clientSecret,
+        ]);
+
+        app(\Database\Seeders\ClientAppSeeder::class)->run();
+
+        $this->assertSame(
+            $this->clientSecret,
+            ClientApp::where('client_id', 'kreavana_app')->value('client_secret')
+        );
+        $this->assertSame(
+            $this->clientSecret,
+            ClientApp::where('client_id', 'kreavana_dev_app')->value('client_secret')
+        );
+    }
 }
