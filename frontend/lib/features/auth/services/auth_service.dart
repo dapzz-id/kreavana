@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'package:flutter/scheduler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../models/user_model.dart';
 import '../../../services/api_service.dart';
@@ -85,16 +87,8 @@ class AuthService {
         await saveUserData(userDataToSave);
         final user = UserModel.fromJson(userDataToSave);
 
-        // Run non-critical background services asynchronously to prevent blocking login UI
-        Future.microtask(() {
-          try {
-            RealtimeService().init(user.id ?? '', accessToken);
-            FCMService().init();
-            Future.delayed(const Duration(seconds: 2), () {
-              EncryptionService().initializeKeys();
-            });
-          } catch (_) {}
-        });
+        // Run non-critical background services after first frame without blocking UI
+        _schedulePostLoginBackgroundInit(user, accessToken);
 
         return {
           'success': true,
@@ -151,9 +145,34 @@ class AuthService {
     return null;
   }
 
+  static void _schedulePostLoginBackgroundInit(
+    UserModel user,
+    String accessToken,
+  ) {
+    void trigger() {
+      Future.microtask(() {
+        try {
+          RealtimeService().init(user.id ?? '', accessToken);
+          FCMService().init();
+        } catch (_) {}
+      });
+      // Defer E2EE key initialization slightly after dashboard frame paints so navigation is instant
+      Future.delayed(const Duration(milliseconds: 600), () {
+        unawaited(EncryptionService().initializeKeys(userScope: user.id));
+      });
+    }
+
+    try {
+      SchedulerBinding.instance.addPostFrameCallback((_) => trigger());
+    } catch (_) {
+      trigger();
+    }
+  }
+
   // Clear session
   static Future<void> clearSession() async {
     authSignedOutNotifier.value = true;
+    EncryptionService().clearMemoryCaches();
     final secureStorage = SecureStorageService();
     await secureStorage.clearTokens();
     final prefs = await SharedPreferences.getInstance();
@@ -247,13 +266,19 @@ class AuthService {
       authSignedOutNotifier.value = false;
       await saveTokens(access: token, refresh: refreshToken);
 
-      // Get profile
+      // Use user payload from social login response directly to avoid extra blocking HTTP round-trip
       Map<String, dynamic>? userDataToSave;
-      final profileResult = await ApiService.get('profile/identity');
-      if (profileResult['status'] == true && profileResult['data'] != null) {
-        userDataToSave = profileResult['data'] is Map<String, dynamic>
-            ? Map<String, dynamic>.from(profileResult['data'] as Map)
-            : null;
+      if (data['user'] is Map<String, dynamic>) {
+        userDataToSave = Map<String, dynamic>.from(data['user'] as Map);
+      }
+
+      if (userDataToSave == null) {
+        final profileResult = await ApiService.get('profile/identity');
+        if (profileResult['status'] == true && profileResult['data'] != null) {
+          userDataToSave = profileResult['data'] is Map<String, dynamic>
+              ? Map<String, dynamic>.from(profileResult['data'] as Map)
+              : null;
+        }
       }
 
       if (userDataToSave == null) {
@@ -271,8 +296,7 @@ class AuthService {
         await saveUserData(userDataToSave);
         final user = UserModel.fromJson(userDataToSave);
 
-        // Initialize E2EE Keys
-        EncryptionService().initializeKeys();
+        _schedulePostLoginBackgroundInit(user, token);
 
         return {
           'success': true,
@@ -375,15 +399,7 @@ class AuthService {
         await saveUserData(userDataToSave);
         final user = UserModel.fromJson(userDataToSave);
 
-        Future.microtask(() {
-          try {
-            RealtimeService().init(user.id ?? '', accessToken);
-            FCMService().init();
-            Future.delayed(const Duration(seconds: 2), () {
-              EncryptionService().initializeKeys();
-            });
-          } catch (_) {}
-        });
+        _schedulePostLoginBackgroundInit(user, accessToken);
 
         return {
           'success': true,

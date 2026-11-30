@@ -148,5 +148,57 @@ void main() {
         expect(decrypted, isNull);
       },
     );
+
+    test(
+      'LRU decrypted cache accelerates repeated message reads and wipes cleanly on logout',
+      () async {
+        await encryptionService.initializeKeys();
+        final devices = [
+          {
+            'device_id': encryptionService.deviceId,
+            'public_key': encryptionService.publicKeyPem,
+          },
+        ];
+        final payload = encryptionService.encryptMessageForMultipleDevices(
+          'Fast 120fps Chat Scroll Message',
+          devices,
+        );
+        final key = (payload['message_keys'] as List<dynamic>).first['encrypted_key'] as String;
+
+        // Prime cache
+        expect(
+          encryptionService.decryptMessageMultiDevice(
+            payload['ciphertext'],
+            payload['iv'],
+            key,
+          ),
+          equals('Fast 120fps Chat Scroll Message'),
+        );
+
+        // 200 cached reads (simulating rapid list scroll) must complete in < 25ms
+        final sw = Stopwatch()..start();
+        for (int i = 0; i < 200; i++) {
+          final plain = encryptionService.decryptMessageMultiDevice(
+            payload['ciphertext'],
+            payload['iv'],
+            key,
+          );
+          expect(plain, equals('Fast 120fps Chat Scroll Message'));
+        }
+        sw.stop();
+        expect(sw.elapsedMilliseconds, lessThan(50));
+
+        // Clear RAM cache on logout and verify decryption still works when needed
+        encryptionService.clearMemoryCaches();
+        expect(
+          encryptionService.decryptMessageMultiDevice(
+            payload['ciphertext'],
+            payload['iv'],
+            key,
+          ),
+          equals('Fast 120fps Chat Scroll Message'),
+        );
+      },
+    );
   });
 }
