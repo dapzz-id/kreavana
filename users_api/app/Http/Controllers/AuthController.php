@@ -196,8 +196,22 @@ class AuthController
             ], 403);
         }
 
-        // Reset failed login attempts & update last login
+        // Reset failed login attempts
         $credential->update(['failed_login_attempts' => 0]);
+
+        // Enforce 2FA / MFA Challenge if enabled on UserCredential (Zero premature JWT issuance!)
+        if ($credential->two_factor_enabled && !empty($credential->two_factor_secret)) {
+            if ($credential->mfa_locked_until && $credential->mfa_locked_until->isFuture()) {
+                return response()->json([
+                    'status' => false,
+                    'message' => 'Verifikasi 2FA dikunci sementara karena terlalu banyak percobaan gagal. Silakan coba lagi nanti.',
+                    'error_code' => 'mfa_temporarily_locked',
+                ], 429);
+            }
+
+            return $this->issueMfaChallengeResponse($user, $clientId, 'password', $request);
+        }
+
         $user->update(['last_login_at' => now()]);
 
         // Register Device
@@ -235,6 +249,7 @@ class AuthController
                     'avatar_url' => $user->avatar_url,
                     'is_email_verified' => true,
                     'is_kyc_verified' => $user->kyc?->status === 'approved',
+                    'two_factor_enabled' => false,
                 ],
                 'tokens' => $tokens,
             ],
@@ -300,6 +315,7 @@ class AuthController
                 'avatar_url' => $user->avatar_url,
                 'locale' => $user->locale,
                 'timezone' => $user->timezone,
+                'two_factor_enabled' => (bool) ($user->credential?->two_factor_enabled),
                 'kyc' => $user->kyc ? [
                     'status' => $user->kyc->status,
                     'verification_type' => $user->kyc->verification_type,
@@ -438,6 +454,20 @@ class AuthController
                         'email_verified_at' => now(),
                     ]);
                 }
+
+                // Enforce 2FA / MFA Challenge on Social Login too if enabled on UserCredential
+                $cred = $user->credential;
+                if ($cred && $cred->two_factor_enabled && !empty($cred->two_factor_secret)) {
+                    if ($cred->mfa_locked_until && $cred->mfa_locked_until->isFuture()) {
+                        return response()->json([
+                            'status' => false,
+                            'message' => 'Verifikasi 2FA dikunci sementara karena terlalu banyak percobaan gagal.',
+                            'error_code' => 'mfa_temporarily_locked',
+                        ], 429);
+                    }
+
+                    return $this->issueMfaChallengeResponse($user, $clientId, 'social_' . $provider, $request);
+                }
             }
 
             // Register Device if provided
@@ -475,6 +505,7 @@ class AuthController
                         'avatar_url' => $user->avatar_url,
                         'is_email_verified' => true,
                         'is_kyc_verified' => $user->kyc?->status === 'approved',
+                        'two_factor_enabled' => false,
                     ],
                     'tokens' => $tokens,
                 ],
@@ -486,6 +517,55 @@ class AuthController
                 'error' => env('APP_DEBUG') ? $e->getMessage() : null,
             ], 500);
         }
+    }
+
+    /**
+     * Issue an opaque, single-use, short-lived MFA login challenge (no JWT access/refresh tokens issued yet).
+     */
+    private function issueMfaChallengeResponse(User $user, string $clientId, string $authMethod, Request $request)
+    {
+        $rawChallengeToken = \Illuminate\Support\Str::random(64);
+        \App\Models\MfaLoginChallenge::create([
+            'user_id' => $user->id,
+            'client_id' => $clientId,
+            'token_hash' => hash('sha256', $rawChallengeToken),
+            'auth_method' => $authMethod,
+            'device_id' => $request->input('device_id'),
+            'device_name' => $request->input('device_name'),
+            'platform' => $request->input('platform', 'web'),
+            'ip_address' => $request->ip(),
+            'user_agent' => substr((string) $request->userAgent(), 0, 255),
+            'attempts' => 0,
+            'expires_at' => now()->addMinutes(5),
+        ]);
+
+        return response()->json([
+            'status' => true,
+            'requires_2fa' => true,
+            'message' => 'Masukkan kode 6 digit dari aplikasi Authenticator Anda untuk melanjutkan.',
+            'data' => [
+                'requires_2fa' => true,
+                'mfa_token' => $rawChallengeToken,
+                'expires_in' => 300,
+                'masked_email' => $this->maskEmail((string) $user->email),
+                'user' => [
+                    'id' => $user->id,
+                    'username' => $user->username,
+                    'email' => $user->email,
+                    'two_factor_enabled' => true,
+                ],
+            ],
+        ]);
+    }
+
+    private function maskEmail(string $email): string
+    {
+        if (!str_contains($email, '@')) {
+            return $email;
+        }
+        [$local, $domain] = explode('@', $email, 2);
+        $visible = substr($local, 0, min(2, strlen($local)));
+        return $visible . str_repeat('*', max(3, strlen($local) - strlen($visible))) . '@' . $domain;
     }
 
     /**

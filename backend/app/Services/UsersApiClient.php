@@ -126,6 +126,16 @@ class UsersApiClient
             $statusCode = $response->status();
             $json = $response->json() ?? [];
 
+            if ($response->successful() && !empty($json['data']['requires_2fa'])) {
+                return [
+                    'success' => true,
+                    'requires_2fa' => true,
+                    'status' => $statusCode,
+                    'message' => $json['message'] ?? 'Verifikasi dua faktor (2FA) diperlukan.',
+                    'data' => $json['data'],
+                ];
+            }
+
             if ($response->successful() && !empty($json['data']['user'])) {
                 return [
                     'success' => true,
@@ -234,6 +244,16 @@ class UsersApiClient
             $statusCode = $response->status();
             $json = $response->json() ?? [];
 
+            if ($response->successful() && !empty($json['data']['requires_2fa'])) {
+                return [
+                    'success' => true,
+                    'requires_2fa' => true,
+                    'status' => $statusCode,
+                    'message' => $json['message'] ?? 'Verifikasi dua faktor (2FA) diperlukan.',
+                    'data' => $json['data'],
+                ];
+            }
+
             if ($response->successful() && !empty($json['data']['user'])) {
                 return [
                     'success' => true,
@@ -265,55 +285,58 @@ class UsersApiClient
     }
 
     /**
-     * Proxy Change Password to users_api.
+     * Proxy Change Password to users_api via authenticated S2S endpoint (supports 2FA-enabled accounts).
      */
     public static function changePassword(User $user, string $currentPassword, string $newPassword): array
     {
-        $loginResult = self::login($user->email ?? $user->username, $currentPassword);
-        if (!$loginResult['success']) {
-            return [
-                'success' => false,
-                'status' => 422,
-                'message' => 'Kata sandi saat ini salah.',
-            ];
-        }
-
-        $token = $loginResult['data']['tokens']['access_token'] ?? null;
-        if (!$token) {
-            return [
-                'success' => false,
-                'status' => 500,
-                'message' => 'Gagal mengotentikasi sesi perubahan kata sandi.',
-            ];
-        }
-
-        $url = self::getBaseUrl() . '/api/v1/profile/change-password';
-        $payload = [
+        return self::postInternal('/api/internal/v1/users/change-password', [
+            'user_id' => $user->id,
+            'current_email' => $user->email,
+            'current_username' => $user->username,
             'current_password' => $currentPassword,
             'new_password' => $newPassword,
-        ];
+        ], 'UsersApiClient::changePassword');
+    }
+
+    /**
+     * Proxy second-factor login challenge verification (TOTP / Recovery Code) to users_api.
+     */
+    public static function verifyMfaLogin(string $mfaToken, string $code, array $deviceInfo = []): array
+    {
+        $url = self::getBaseUrl() . '/api/v1/auth/mfa/verify';
         $correlationId = (string) \Illuminate\Support\Str::uuid();
 
         try {
-            $response = self::httpClient($token, $payload, $correlationId)->post($url, $payload);
+            $payload = array_merge([
+                'mfa_token' => $mfaToken,
+                'code' => $code,
+                'device_id' => $deviceInfo['device_id'] ?? null,
+                'device_name' => $deviceInfo['device_name'] ?? null,
+                'platform' => $deviceInfo['platform'] ?? 'web',
+            ], $deviceInfo);
 
+            $response = self::httpClient(null, $payload, $correlationId)->post($url, $payload);
+            $statusCode = $response->status();
             $json = $response->json() ?? [];
-            if ($response->successful()) {
+
+            if ($response->successful() && !empty($json['data']['user'])) {
                 return [
                     'success' => true,
-                    'status' => 200,
-                    'message' => $json['message'] ?? 'Kata sandi berhasil diperbarui.',
+                    'status' => $statusCode,
+                    'message' => $json['message'] ?? 'Verifikasi 2FA berhasil.',
+                    'data' => $json['data'],
                 ];
             }
 
             return [
                 'success' => false,
-                'status' => $response->status(),
-                'message' => $json['message'] ?? 'Gagal memperbarui kata sandi.',
+                'status' => $statusCode,
+                'message' => $json['message'] ?? 'Kode verifikasi 2FA tidak valid.',
+                'error_code' => $json['error_code'] ?? 'invalid_mfa_code',
                 'errors' => $json['errors'] ?? null,
             ];
         } catch (\Throwable $e) {
-            Log::error('UsersApiClient::changePassword failed: ' . $e->getMessage(), [
+            Log::error('UsersApiClient::verifyMfaLogin failed: ' . $e->getMessage(), [
                 'url' => $url,
                 'correlation_id' => $correlationId,
             ]);
@@ -322,8 +345,60 @@ class UsersApiClient
                 'success' => false,
                 'status' => 503,
                 'message' => 'Layanan Universal Identity sedang tidak dapat dijangkau.',
+                'error_code' => 'service_unavailable',
             ];
         }
+    }
+
+    public static function mfaStatus(User $user): array
+    {
+        return self::postInternal('/api/internal/v1/mfa/status', [
+            'user_id' => $user->id,
+            'current_email' => $user->email,
+            'current_username' => $user->username,
+        ], 'UsersApiClient::mfaStatus');
+    }
+
+    public static function mfaSetup(User $user, string $currentPassword): array
+    {
+        return self::postInternal('/api/internal/v1/mfa/setup', [
+            'user_id' => $user->id,
+            'current_email' => $user->email,
+            'current_username' => $user->username,
+            'current_password' => $currentPassword,
+        ], 'UsersApiClient::mfaSetup');
+    }
+
+    public static function mfaConfirm(User $user, string $code): array
+    {
+        return self::postInternal('/api/internal/v1/mfa/confirm', [
+            'user_id' => $user->id,
+            'current_email' => $user->email,
+            'current_username' => $user->username,
+            'code' => $code,
+        ], 'UsersApiClient::mfaConfirm');
+    }
+
+    public static function mfaDisable(User $user, string $currentPassword, string $code): array
+    {
+        return self::postInternal('/api/internal/v1/mfa/disable', [
+            'user_id' => $user->id,
+            'current_email' => $user->email,
+            'current_username' => $user->username,
+            'current_password' => $currentPassword,
+            'code' => $code,
+        ], 'UsersApiClient::mfaDisable');
+    }
+
+    public static function mfaRegenerateRecoveryCodes(User $user, string $currentPassword, string $code): array
+    {
+        return self::postInternal('/api/internal/v1/mfa/recovery-codes', [
+            'user_id' => $user->id,
+            'current_email' => $user->email,
+            'current_username' => $user->username,
+            'current_password' => $currentPassword,
+            'code' => $code,
+        ], 'UsersApiClient::mfaRegenerateRecoveryCodes');
     }
 
     /**
@@ -583,6 +658,11 @@ class UsersApiClient
             ? filter_var($userApiData['is_email_verified'], FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE)
             : null;
 
+        $hasTwoFactorFlag = array_key_exists('two_factor_enabled', $userApiData);
+        $twoFactorEnabled = $hasTwoFactorFlag
+            ? (bool) filter_var($userApiData['two_factor_enabled'], FILTER_VALIDATE_BOOLEAN)
+            : null;
+
         // Find existing user by ID, Email, or Username (case-insensitive)
         $user = null;
         if ($id) {
@@ -611,11 +691,18 @@ class UsersApiClient
             $user->role = RoleType::User;
             $user->is_creator_approved = 0;
             $user->email_verified_at = ($isEmailVerified === false) ? null : now();
+            if ($twoFactorEnabled !== null) {
+                $user->two_factor_enabled = $twoFactorEnabled;
+            }
             $user->balance = 0.00;
             $user->save();
         } else {
             // Update shadow user with latest IAM identity data
             $dirty = false;
+            if ($twoFactorEnabled !== null && (bool) $user->two_factor_enabled !== $twoFactorEnabled) {
+                $user->two_factor_enabled = $twoFactorEnabled;
+                $dirty = true;
+            }
             if ($fullName && $user->name !== $fullName) {
                 $user->name = $fullName;
                 $dirty = true;

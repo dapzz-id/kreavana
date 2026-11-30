@@ -4,7 +4,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 use App\Http\Controllers\{
-    Auth\AuthController, ChatController, MessageController, GroupController, UserController,
+    Auth\AuthController, Auth\MfaController, ChatController, MessageController, GroupController, UserController,
     DashboardController, ProfileController, NotificationController,
     CallController, AdminController, OpportunityController, WalletController,
     RoleController, FollowController, MarketplaceController,
@@ -84,6 +84,7 @@ Route::prefix('auth')->withoutMiddleware(\App\Http\Middleware\ValidateJti::class
     Route::post('resend-verification', [AuthController::class, 'resendVerificationCode'])->middleware('throttle:auth-resend-verification');
     Route::post('forgot-password', [AuthController::class, 'forgotPassword'])->middleware('throttle:auth-forgot-password');
     Route::post('reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:auth-reset-password');
+    Route::post('mfa/verify', [MfaController::class, 'verifyChallenge'])->middleware('throttle:auth-mfa');
 });
 
 // Auth & Protected Routes
@@ -95,6 +96,14 @@ Route::middleware(['auth:api', 'user.not_suspended'])->group(function () {
         Route::get('me', [AuthController::class, 'me']);
         Route::post('user/change-password', [AuthController::class, 'changePassword']);
         Route::post('user/set-initial-password', [AuthController::class, 'setInitialPassword']);
+
+        Route::prefix('mfa')->middleware('throttle:auth-mfa-manage')->group(function () {
+            Route::get('status', [MfaController::class, 'status']);
+            Route::post('setup', [MfaController::class, 'setup']);
+            Route::post('confirm', [MfaController::class, 'confirm']);
+            Route::post('disable', [MfaController::class, 'disable']);
+            Route::post('recovery-codes', [MfaController::class, 'regenerateRecoveryCodes']);
+        });
     });
 
     // Payment Methods

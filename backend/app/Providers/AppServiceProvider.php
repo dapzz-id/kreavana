@@ -104,5 +104,15 @@ class AppServiceProvider extends ServiceProvider
             $identifier = strtolower((string) $request->input('email', 'anonymous'));
             return Limit::perMinute(5)->by('reset-password:'.$request->ip().':'.sha1($identifier));
         });
+
+        RateLimiter::for('auth-mfa', function (Request $request) {
+            $tokenFingerprint = sha1((string) $request->input('mfa_token', 'anonymous'));
+            return Limit::perMinute(5)->by('mfa-verify:'.$request->ip().':'.$tokenFingerprint);
+        });
+
+        RateLimiter::for('auth-mfa-manage', function (Request $request) {
+            $actor = $request->user('api')?->id ?? $request->ip();
+            return Limit::perMinute(10)->by('mfa-manage:'.$actor);
+        });
     }
 }

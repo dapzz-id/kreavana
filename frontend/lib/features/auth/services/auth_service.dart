@@ -39,6 +39,19 @@ class AuthService {
 
     if (result['status'] == true && result['data'] != null) {
       final data = result['data'];
+      if (result['requires_2fa'] == true ||
+          (data is Map && data['requires_2fa'] == true)) {
+        return {
+          'success': false,
+          'requires_2fa': true,
+          'mfa_token': data['mfa_token']?.toString() ?? '',
+          'masked_email': data['masked_email']?.toString() ?? '',
+          'expires_in': data['expires_in'] ?? 300,
+          'message': result['message'] ??
+              'Masukkan kode 6 digit dari aplikasi Authenticator Anda.',
+        };
+      }
+
       final accessToken = data['access_token'];
       final refreshToken = data['refresh_token']; // Parse from JSON
 
@@ -209,6 +222,19 @@ class AuthService {
 
     if (result['status'] == true && result['data'] != null) {
       final data = result['data'];
+      if (result['requires_2fa'] == true ||
+          (data is Map && data['requires_2fa'] == true)) {
+        return {
+          'success': false,
+          'requires_2fa': true,
+          'mfa_token': data['mfa_token']?.toString() ?? '',
+          'masked_email': data['masked_email']?.toString() ?? '',
+          'expires_in': data['expires_in'] ?? 300,
+          'message': result['message'] ??
+              'Masukkan kode 6 digit dari aplikasi Authenticator Anda.',
+        };
+      }
+
       final token = data['access_token'];
       final refreshToken =
           data['refresh_token']; // Extract refresh token for social login
@@ -302,6 +328,124 @@ class AuthService {
       'code': code.trim(),
       'password': password,
       'password_confirmation': passwordConfirmation,
+    });
+  }
+
+  /// Verifikasi challenge login 2FA / MFA (kode 6 digit TOTP atau Kode Pemulihan Darurat)
+  static Future<Map<String, dynamic>> verifyMfaLogin({
+    required String mfaToken,
+    required String code,
+  }) async {
+    final result = await ApiService.post('auth/mfa/verify', {
+      'mfa_token': mfaToken,
+      'code': code.trim(),
+    });
+
+    if (result['status'] == true && result['data'] != null) {
+      final data = result['data'];
+      final accessToken = data['access_token'];
+      final refreshToken = data['refresh_token'];
+
+      if (accessToken is! String || accessToken.isEmpty) {
+        return {'success': false, 'message': 'Verifikasi 2FA gagal.'};
+      }
+
+      authSignedOutNotifier.value = false;
+      await saveTokens(access: accessToken, refresh: refreshToken);
+
+      Map<String, dynamic>? userDataToSave;
+      if (data['user'] is Map<String, dynamic>) {
+        userDataToSave = Map<String, dynamic>.from(data['user'] as Map);
+      }
+
+      if (userDataToSave == null) {
+        final profileResult = await ApiService.get('profile/identity');
+        if (profileResult['status'] == true && profileResult['data'] != null) {
+          final pData = profileResult['data'] is Map<String, dynamic>
+              ? Map<String, dynamic>.from(profileResult['data'] as Map)
+              : null;
+          if (pData != null) {
+            userDataToSave = pData;
+          }
+        }
+      }
+
+      if (userDataToSave != null) {
+        userDataToSave['two_factor_enabled'] = true;
+        await saveUserData(userDataToSave);
+        final user = UserModel.fromJson(userDataToSave);
+
+        Future.microtask(() {
+          try {
+            RealtimeService().init(user.id ?? '', accessToken);
+            FCMService().init();
+            Future.delayed(const Duration(seconds: 2), () {
+              EncryptionService().initializeKeys();
+            });
+          } catch (_) {}
+        });
+
+        return {
+          'success': true,
+          'message': result['message'] ?? 'Verifikasi 2FA berhasil.',
+          'user': user,
+          'used_recovery_code': data['used_recovery_code'] == true,
+          'recovery_codes_remaining': data['recovery_codes_remaining'] ?? 0,
+          'is_new_user': data['is_new_user'] == true,
+        };
+      }
+
+      return {
+        'success': false,
+        'message': 'Verifikasi 2FA berhasil, tetapi profil gagal dimuat.',
+      };
+    }
+
+    return result;
+  }
+
+  /// Ambil status 2FA / MFA aktual dari database IAM
+  static Future<Map<String, dynamic>> getMfaStatus() async {
+    return ApiService.get('auth/mfa/status');
+  }
+
+  /// Mulai setup TOTP 2FA (menghasilkan otpauth:// URI & kunci Base32 manual)
+  static Future<Map<String, dynamic>> setupMfa({
+    required String currentPassword,
+  }) async {
+    return ApiService.post('auth/mfa/setup', {
+      'current_password': currentPassword,
+    });
+  }
+
+  /// Konfirmasi kode 6 digit Authenticator untuk mengaktifkan 2FA & mendapatkan 8 kode pemulihan
+  static Future<Map<String, dynamic>> confirmMfa({
+    required String code,
+  }) async {
+    return ApiService.post('auth/mfa/confirm', {
+      'code': code.trim(),
+    });
+  }
+
+  /// Nonaktifkan 2FA (wajib kata sandi saat ini + kode TOTP / kode pemulihan)
+  static Future<Map<String, dynamic>> disableMfa({
+    required String currentPassword,
+    required String code,
+  }) async {
+    return ApiService.post('auth/mfa/disable', {
+      'current_password': currentPassword,
+      'code': code.trim(),
+    });
+  }
+
+  /// Buat ulang 8 kode pemulihan darurat (wajib kata sandi saat ini + kode 6 digit TOTP)
+  static Future<Map<String, dynamic>> regenerateMfaRecoveryCodes({
+    required String currentPassword,
+    required String code,
+  }) async {
+    return ApiService.post('auth/mfa/recovery-codes', {
+      'current_password': currentPassword,
+      'code': code.trim(),
     });
   }
 }

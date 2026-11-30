@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\MfaController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\KycController;
 use App\Http\Controllers\SessionController;
@@ -34,6 +35,7 @@ Route::prefix('v1')->middleware(['client.app'])->group(function () {
     Route::prefix('auth')->middleware(['throttle:30,1'])->group(function () {
         Route::post('register', [AuthController::class, 'register']);
         Route::post('login', [AuthController::class, 'login']);
+        Route::post('mfa/verify', [MfaController::class, 'verifyLoginChallenge']);
         Route::post('refresh', [AuthController::class, 'refresh']);
         Route::post('social', [AuthController::class, 'socialLogin']);
     });
@@ -82,6 +84,16 @@ Route::prefix('internal/v1')->middleware(['internal.s2s'])->group(function () {
     Route::put('users/profile', [ProfileController::class, 'internalUpdateProfile']);
     Route::post('users/verify-email', [ProfileController::class, 'internalVerifyEmail']);
     Route::post('users/set-password', [ProfileController::class, 'internalSetPassword']);
+    Route::post('users/change-password', [ProfileController::class, 'internalChangePassword']);
     Route::post('auth/password-reset/request', [\App\Http\Controllers\PasswordResetController::class, 'requestReset']);
     Route::post('auth/password-reset/confirm', [\App\Http\Controllers\PasswordResetController::class, 'confirmReset']);
+
+    // Multi-Factor Authentication (TOTP 2FA) S2S Management
+    Route::prefix('mfa')->group(function () {
+        Route::post('status', [MfaController::class, 'internalStatus']);
+        Route::post('setup', [MfaController::class, 'internalSetup']);
+        Route::post('confirm', [MfaController::class, 'internalConfirm']);
+        Route::post('disable', [MfaController::class, 'internalDisable']);
+        Route::post('recovery-codes', [MfaController::class, 'internalRegenerateRecoveryCodes']);
+    });
 });

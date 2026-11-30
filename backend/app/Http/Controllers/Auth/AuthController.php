@@ -116,6 +116,40 @@ class AuthController extends Controller
             ], 503);
         }
 
+        if ($token === 'mfa_locked') {
+            return response()->json([
+                'status' => false,
+                'message' => 'Verifikasi 2FA dikunci sementara karena terlalu banyak percobaan gagal. Silakan coba lagi dalam beberapa menit.',
+                'error_code' => 'mfa_temporarily_locked',
+            ], 429);
+        }
+
+        if (str_starts_with($token, 'mfa_required:')) {
+            $envelope = substr($token, strlen('mfa_required:'));
+            $maskedEmail = '';
+            $expiresIn = 300;
+            try {
+                $decoded = json_decode(\Illuminate\Support\Facades\Crypt::decryptString($envelope), true);
+                if (is_array($decoded)) {
+                    $maskedEmail = (string) ($decoded['masked_email'] ?? '');
+                    $expiresIn = max(1, ((int) ($decoded['exp'] ?? (time() + 300))) - time());
+                }
+            } catch (\Throwable) {
+            }
+
+            return response()->json([
+                'status' => true,
+                'requires_2fa' => true,
+                'message' => 'Masukkan kode 6 digit dari aplikasi Authenticator Anda untuk melanjutkan.',
+                'data' => [
+                    'requires_2fa' => true,
+                    'mfa_token' => $envelope,
+                    'masked_email' => $maskedEmail,
+                    'expires_in' => $expiresIn,
+                ],
+            ]);
+        }
+
         if ($token === 'email_not_verified') {
             $rawIdentifier = trim((string) $request->email);
             $identifier = strtolower($rawIdentifier);
@@ -416,6 +450,7 @@ class AuthController extends Controller
                     'sub_role' => $user->sub_role,
                     'is_creator_approved' => (bool) $user->is_creator_approved,
                     'is_institution_sub_account' => $user->isInstitutionSubAccount(),
+                    'two_factor_enabled' => (bool) $user->two_factor_enabled,
                     'permissions' => config('permissions.' . $user->role->value, []),
                     'institution_role' => $institutionRole,
                     'institution_permissions' => $institutionPermissions,
@@ -454,6 +489,36 @@ class AuthController extends Controller
 
             $proxyResult = UsersApiClient::socialLogin($idToken, 'google');
             if ($proxyResult['success']) {
+                if (!empty($proxyResult['requires_2fa']) && !empty($proxyResult['data']['mfa_token'])) {
+                    $mfaData = $proxyResult['data'];
+                    $envelope = \Illuminate\Support\Facades\Crypt::encryptString(json_encode([
+                        'iam_mfa_token' => (string) $mfaData['mfa_token'],
+                        'required_role' => null,
+                        'masked_email' => (string) ($mfaData['masked_email'] ?? ''),
+                        'is_new_user' => false,
+                        'exp' => time() + (int) ($mfaData['expires_in'] ?? 300),
+                    ]));
+
+                    AuthLog::create([
+                        'user_id' => null,
+                        'action' => 'login_social_mfa_challenge_issued',
+                        'ip_address' => $request->ip(),
+                        'user_agent' => substr((string) $request->userAgent(), 0, 255),
+                    ]);
+
+                    return response()->json([
+                        'status' => true,
+                        'requires_2fa' => true,
+                        'message' => $proxyResult['message'] ?? 'Masukkan kode 6 digit dari aplikasi Authenticator Anda untuk melanjutkan.',
+                        'data' => [
+                            'requires_2fa' => true,
+                            'mfa_token' => $envelope,
+                            'masked_email' => (string) ($mfaData['masked_email'] ?? ''),
+                            'expires_in' => (int) ($mfaData['expires_in'] ?? 300),
+                        ],
+                    ]);
+                }
+
                 $userApiData = $proxyResult['data']['user'] ?? [];
                 $userApiData['is_email_verified'] = true;
                 $isNewUser = (bool) ($proxyResult['data']['is_new_user'] ?? false);

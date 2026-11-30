@@ -32,6 +32,7 @@ class UserModel {
   final String? institutionRole; // 'admin' or 'staff'
   final List<String> institutionPermissions;
   final String? parentInstitutionId;
+  final bool twoFactorEnabled;
 
   static const List<String> defaultInstitutionPermissions = [
     'program_magang',
@@ -63,6 +64,7 @@ class UserModel {
     this.institutionRole,
     this.institutionPermissions = const [],
     this.parentInstitutionId,
+    this.twoFactorEnabled = false,
     this.createdAt,
     this.balance = 0.0,
     this.followersCount = 0,
@@ -255,6 +257,9 @@ class UserModel {
       institutionRole: instRole ?? (isInst ? 'admin' : null),
       institutionPermissions: parsedPerms,
       parentInstitutionId: parentInstId ?? (isInst ? json['id']?.toString() : null),
+      twoFactorEnabled: json['two_factor_enabled'] == true ||
+          json['two_factor_enabled'] == 1 ||
+          json['two_factor_enabled'] == '1',
       createdAt: json['created_at'],
       balance: json['balance'] != null
           ? double.parse(json['balance'].toString())
@@ -304,6 +309,7 @@ class UserModel {
       'institution_role': institutionRole,
       'institution_permissions': institutionPermissions,
       'parent_institution_id': parentInstitutionId,
+      'two_factor_enabled': twoFactorEnabled,
     };
   }
 
@@ -331,6 +337,7 @@ class UserModel {
     String? institutionRole,
     List<String>? institutionPermissions,
     String? parentInstitutionId,
+    bool? twoFactorEnabled,
   }) {
     return UserModel(
       id: id ?? this.id,
@@ -360,6 +367,7 @@ class UserModel {
       institutionPermissions:
           institutionPermissions ?? this.institutionPermissions,
       parentInstitutionId: parentInstitutionId ?? this.parentInstitutionId,
+      twoFactorEnabled: twoFactorEnabled ?? this.twoFactorEnabled,
     );
   }
 

@@ -81,6 +81,20 @@ class _LoginScreenState extends State<LoginScreen>
               PushNotificationService.initialize();
             } catch (_) {}
           });
+        } else if (result['requires_2fa'] == true &&
+            (result['mfa_token']?.toString().isNotEmpty ?? false)) {
+          setState(() => _isLoading = false);
+          if (mounted) {
+            context.go(
+              AppRoutes.verifyMfa,
+              extra: {
+                'mfaToken': result['mfa_token'].toString(),
+                'maskedEmail': result['masked_email']?.toString() ?? '',
+                'expiresIn':
+                    int.tryParse('${result['expires_in'] ?? 300}') ?? 300,
+              },
+            );
+          }
         } else {
           final errorCode = result['error_code']?.toString() ?? '';
           if (errorCode == 'email_not_verified') {
@@ -129,6 +143,19 @@ class _LoginScreenState extends State<LoginScreen>
           _completeGoogleSignIn(result['user']);
         } else {
           _completeGoogleSignIn(result['user']);
+        }
+      } else if (result['requires_2fa'] == true &&
+          (result['mfa_token']?.toString().isNotEmpty ?? false)) {
+        if (mounted) {
+          context.go(
+            AppRoutes.verifyMfa,
+            extra: {
+              'mfaToken': result['mfa_token'].toString(),
+              'maskedEmail': result['masked_email']?.toString() ?? '',
+              'expiresIn':
+                  int.tryParse('${result['expires_in'] ?? 300}') ?? 300,
+            },
+          );
         }
       } else {
         setState(() {

@@ -111,6 +111,56 @@ class ProfileController
         ]);
     }
 
+    /**
+     * Internal S2S: Verify current password and update to new password safely (works seamlessly for 2FA-enabled accounts).
+     */
+    public function internalChangePassword(Request $request)
+    {
+        $resolved = $this->resolveInternalUser($request);
+        if ($resolved instanceof \Illuminate\Http\JsonResponse) {
+            return $resolved;
+        }
+
+        $validator = Validator::make($request->all(), [
+            'current_password' => 'required|string|max:255',
+            'new_password' => 'required|string|min:6|max:255|different:current_password',
+        ], [
+            'current_password.required' => 'Kata sandi saat ini wajib diisi.',
+            'new_password.required' => 'Kata sandi baru wajib diisi.',
+            'new_password.min' => 'Kata sandi baru minimal 6 karakter.',
+            'new_password.different' => 'Kata sandi baru harus berbeda dari kata sandi saat ini.',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'status' => false,
+                'message' => $validator->errors()->first(),
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+
+        $validated = $validator->validated();
+        $credential = $resolved->credential;
+        if (!$credential || !Hash::check((string) $validated['current_password'], $credential->password_hash)) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Kata sandi saat ini salah.',
+            ], 422);
+        }
+
+        $credential->update([
+            'password_hash' => Hash::make((string) $validated['new_password']),
+            'password_changed_at' => now(),
+            'failed_login_attempts' => 0,
+            'locked_until' => null,
+        ]);
+
+        return response()->json([
+            'status' => true,
+            'message' => 'Kata sandi berhasil diperbarui.',
+        ]);
+    }
+
     private function resolveInternalUser(Request $request): User|\Illuminate\Http\JsonResponse
     {
         $userId = trim((string) $request->input('user_id', ''));

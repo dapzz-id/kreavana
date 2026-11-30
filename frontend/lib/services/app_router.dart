@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../features/auth/screens/login_screen.dart';
+import '../features/auth/screens/mfa_challenge_screen.dart';
 import '../features/auth/screens/register_screen.dart';
 import '../features/auth/screens/email_verification_screen.dart';
 import '../features/auth/services/auth_service.dart';
@@ -9,6 +10,7 @@ import '../screens/main_navigation.dart';
 import '../models/user_model.dart';
 import '../screens/public_profile_screen.dart';
 import '../screens/profile_screen.dart';
+import '../screens/security_settings_screen.dart';
 import '../screens/institution_workspace_screen.dart';
 import '../screens/tim_hak_akses_screen.dart';
 import '../screens/corporate_lowongan_screen.dart';
@@ -73,6 +75,7 @@ class AppRoutes {
   static const adminResolution = '/resolusi';
   static const adminSystemSettings = '/admin-settings';
   static const verifyEmail = '/verify-email';
+  static const verifyMfa = '/login/mfa';
   static const peluangProyek = '/peluang-proyek';
   static const kapasitasJadwal = '/kapasitas-jadwal';
   static const aiAssistant = '/ai';
@@ -150,6 +153,7 @@ class AppRoutes {
   static const daftarKreator = '/daftar-kreator';
 
   // Pengaturan & Bantuan
+  static const pengaturanKeamanan = '/pengaturan/keamanan';
   static const pengaturanAlamat = '/pengaturan/alamat';
   static const pengaturanPembayaran = '/pengaturan/metode-pembayaran';
   static const pengaturanPenyimpanan = '/pengaturan/penyimpanan';
@@ -228,6 +232,7 @@ const _adminRouteIndexMap = {
 const _publicRoutes = [
   AppRoutes.landing,
   AppRoutes.login,
+  AppRoutes.verifyMfa,
   AppRoutes.register,
   AppRoutes.verifyEmail,
   AppRoutes.beranda,
@@ -290,10 +295,13 @@ final GoRouter appRouter = GoRouter(
       return AppRoutes.login;
     }
 
-    // Sudah login & membuka halaman login/register → arahkan ke beranda
+    // Sudah login & membuka halaman login/register/mfa → arahkan ke beranda
     if (user != null &&
         !isSignedOut &&
-        (currentPath == AppRoutes.login || currentPath == AppRoutes.register)) {
+        !user.isGuest &&
+        (currentPath == AppRoutes.login ||
+            currentPath == AppRoutes.register ||
+            currentPath == AppRoutes.verifyMfa)) {
       return AppRoutes.beranda;
     }
 
@@ -455,6 +463,28 @@ final GoRouter appRouter = GoRouter(
       path: AppRoutes.login,
       name: 'login',
       builder: (context, state) => const LoginScreen(),
+    ),
+    GoRoute(
+      path: AppRoutes.verifyMfa,
+      name: 'verify-mfa',
+      redirect: (context, state) {
+        final extra = state.extra;
+        if (extra is! Map ||
+            extra['mfaToken'] == null ||
+            extra['mfaToken'].toString().isEmpty) {
+          return AppRoutes.login;
+        }
+        return null;
+      },
+      builder: (context, state) {
+        final extra = state.extra as Map;
+        return MfaChallengeScreen(
+          mfaToken: extra['mfaToken'].toString(),
+          maskedEmail: extra['maskedEmail']?.toString() ?? '',
+          expiresInSeconds:
+              int.tryParse('${extra['expiresIn'] ?? 300}') ?? 300,
+        );
+      },
     ),
     GoRoute(
       path: AppRoutes.register,
@@ -1073,6 +1103,14 @@ final GoRouter appRouter = GoRouter(
     ),
 
     // ── Pengaturan & Bantuan Sub-Halaman ────────────────────────────────
+    GoRoute(
+      path: AppRoutes.pengaturanKeamanan,
+      name: 'pengaturan-keamanan',
+      builder: (context, state) {
+        final user = currentUserNotifier.value ?? UserModel.guest();
+        return SecuritySettingsScreen(user: user);
+      },
+    ),
     GoRoute(
       path: AppRoutes.pengaturanAlamat,
       name: 'pengaturan-alamat',

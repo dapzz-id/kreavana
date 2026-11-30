@@ -81,6 +81,7 @@ class ProfileController extends Controller
             'max_video_call_duration_seconds' => $user->max_video_call_duration_seconds,
             'performance_boost' => $user->performance_boost,
             'is_institution_sub_account' => $user->isInstitutionSubAccount(),
+            'two_factor_enabled' => (bool) $user->two_factor_enabled,
             'created_at' => $user->created_at?->toISOString(),
         ];
 

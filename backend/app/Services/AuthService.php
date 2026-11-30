@@ -128,6 +128,10 @@ class AuthService implements AuthServiceInterface
         ]);
 
         if (!$proxyResult['success']) {
+            if (($proxyResult['error_code'] ?? null) === 'mfa_temporarily_locked') {
+                return 'mfa_locked';
+            }
+
             if (($proxyResult['error_code'] ?? null) === 'email_not_verified') {
                 $unverifiedUser = $proxyResult['data']['user'] ?? null;
                 if (is_array($unverifiedUser) && !empty($unverifiedUser['email'])) {
@@ -155,6 +159,25 @@ class AuthService implements AuthServiceInterface
             }
 
             return null;
+        }
+
+        if (!empty($proxyResult['requires_2fa']) && !empty($proxyResult['data']['mfa_token'])) {
+            $mfaData = $proxyResult['data'];
+            $envelope = \Illuminate\Support\Facades\Crypt::encryptString(json_encode([
+                'iam_mfa_token' => (string) $mfaData['mfa_token'],
+                'required_role' => $requiredRole?->value,
+                'masked_email' => (string) ($mfaData['masked_email'] ?? ''),
+                'exp' => time() + (int) ($mfaData['expires_in'] ?? 300),
+            ]));
+
+            AuthLog::create([
+                'user_id' => null,
+                'action' => 'login_mfa_challenge_issued',
+                'ip_address' => $ip,
+                'user_agent' => substr($userAgent, 0, 255),
+            ]);
+
+            return 'mfa_required:' . $envelope;
         }
 
         $userApiData = $proxyResult['data']['user'] ?? [];

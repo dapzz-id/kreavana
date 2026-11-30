@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../app/theme.dart';
 import '../models/user_model.dart';
-import '../features/auth/services/auth_service.dart';
 import '../utils/app_errors.dart';
 import 'package:go_router/go_router.dart';
 import '../services/app_router.dart';
@@ -10,7 +9,6 @@ import '../services/theme_transition_service.dart';
 import '../widgets/kreavana_image.dart';
 import '../widgets/app_breadcrumbs.dart';
 import '../widgets/auth_guard_dialog.dart';
-import '../widgets/app_sweet_alert.dart';
 
 class PengaturanScreen extends StatefulWidget {
   final UserModel? user;
@@ -228,14 +226,49 @@ class _PengaturanScreenState extends State<PengaturanScreen> {
                 ),
               ],
               _buildNavTile(
-                icon: Icons.lock_outline,
+                icon: Icons.shield_outlined,
                 iconColor: const Color(0xFF3B82F6),
-                title: 'Keamanan',
-                subtitle: 'Ubah kata sandi & verifikasi 2FA',
+                title: 'Keamanan & Verifikasi 2FA',
+                subtitle: widget.user?.twoFactorEnabled == true
+                    ? '2FA Authenticator aktif · Ubah kata sandi & kode pemulihan'
+                    : 'Aktifkan Microsoft / Google Authenticator & ubah kata sandi',
                 isDark: isDark,
+                trailing: widget.user?.twoFactorEnabled == true
+                    ? Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF10B981).withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.verified_user_rounded,
+                              color: Color(0xFF10B981),
+                              size: 13,
+                            ),
+                            SizedBox(width: 4),
+                            Text(
+                              '2FA Aktif',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF10B981),
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    : null,
                 onTap: () {
-                  if (!_requireAuth('mengubah kata sandi dan keamanan akun')) return;
-                  _showChangePasswordDialog();
+                  if (!_requireAuth('mengelola keamanan akun dan verifikasi 2FA')) {
+                    return;
+                  }
+                  context.go(AppRoutes.pengaturanKeamanan);
                 },
               ),
               _buildNavTile(
@@ -1042,140 +1075,6 @@ class _PengaturanScreenState extends State<PengaturanScreen> {
             child: const Text('Keluar'),
           ),
         ],
-      ),
-    );
-  }
-
-  void _showChangePasswordDialog() {
-    final currentCtrl = TextEditingController();
-    final newCtrl = TextEditingController();
-    final confirmCtrl = TextEditingController();
-    var isSaving = false;
-
-    showDialog(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text(
-            'Ubah Kata Sandi',
-            style: TextStyle(fontWeight: FontWeight.bold),
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: currentCtrl,
-                obscureText: true,
-                decoration: const InputDecoration(
-                  labelText: 'Kata Sandi Saat Ini',
-                  prefixIcon: Icon(Icons.lock_outline),
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: newCtrl,
-                obscureText: true,
-                decoration: const InputDecoration(
-                  labelText: 'Kata Sandi Baru',
-                  prefixIcon: Icon(Icons.lock_outline),
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: confirmCtrl,
-                obscureText: true,
-                decoration: const InputDecoration(
-                  labelText: 'Konfirmasi Kata Sandi',
-                  prefixIcon: Icon(Icons.lock_outline),
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Batal'),
-            ),
-            ElevatedButton(
-              onPressed: isSaving
-                  ? null
-                  : () async {
-                      final current = currentCtrl.text;
-                      final newPass = newCtrl.text;
-                      final confirm = confirmCtrl.text;
-
-                      if (newPass.length < 6) {
-                        AppSweetAlert.warning(
-                          ctx,
-                          'Kata sandi baru minimal 6 karakter.',
-                          title: 'Kata Sandi Kurang Panjang',
-                        );
-                        return;
-                      }
-                      if (newPass != confirm) {
-                        AppSweetAlert.warning(
-                          ctx,
-                          'Konfirmasi kata sandi tidak cocok dengan kata sandi baru.',
-                          title: 'Konfirmasi Tidak Cocok',
-                        );
-                        return;
-                      }
-
-                      setDialogState(() => isSaving = true);
-                      try {
-                        final result = await AuthService.changePassword(
-                          currentPassword: current,
-                          newPassword: newPass,
-                        );
-                        if (ctx.mounted) {
-                          Navigator.pop(ctx);
-                        }
-                        if (!mounted) return;
-                        if (result['status'] == true) {
-                          AppSweetAlert.success(
-                            context,
-                            'Kata sandi berhasil diperbarui!',
-                            title: 'Sandi Diperbarui',
-                          );
-                        } else {
-                          AppSweetAlert.error(
-                            context,
-                            AppErrors.messageFromResult(
-                              result,
-                              fallback: 'Gagal memperbarui kata sandi.',
-                            ),
-                            title: 'Gagal Mengubah Sandi',
-                          );
-                        }
-                      } catch (e) {
-                        if (ctx.mounted) {
-                          Navigator.pop(ctx);
-                        }
-                        if (!mounted) return;
-                        AppSweetAlert.error(
-                          context,
-                          AppErrors.friendly(e),
-                          title: 'Terjadi Kesalahan',
-                        );
-                      }
-                    },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.primaryPurple,
-                foregroundColor: Colors.white,
-              ),
-              child: isSaving
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
-                  : const Text('Simpan'),
-            ),
-          ],
-        ),
       ),
     );
   }

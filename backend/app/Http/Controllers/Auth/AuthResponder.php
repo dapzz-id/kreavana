@@ -111,6 +111,7 @@ trait AuthResponder
                 'institution_permissions' => $institutionPermissions,
                 'parent_institution_id' => $parentInstitutionId,
                 'is_institution_sub_account' => $user->isInstitutionSubAccount(),
+                'two_factor_enabled' => (bool) $user->two_factor_enabled,
             ] : null,
         ];
 

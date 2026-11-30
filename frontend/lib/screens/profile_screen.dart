@@ -4,8 +4,10 @@ import 'dart:convert';
 import 'dart:io' as io;
 import 'package:flutter/foundation.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:go_router/go_router.dart';
 import '../app/theme.dart';
 import '../models/user_model.dart';
+import '../services/app_router.dart';
 import '../services/profile_service.dart';
 import '../services/api_service.dart';
 import '../utils/app_errors.dart';
@@ -1100,7 +1102,45 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   icon: Icons.verified_rounded,
                   color: const Color(0xFF22C55E),
                 ),
+              if (_currentUser.twoFactorEnabled)
+                _VerificationBadge(
+                  label: '2FA Authenticator Aktif',
+                  icon: Icons.gpp_good_rounded,
+                  color: const Color(0xFF10B981),
+                ),
             ],
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () => context.go(AppRoutes.pengaturanKeamanan),
+              icon: Icon(
+                _currentUser.twoFactorEnabled
+                    ? Icons.verified_user_rounded
+                    : Icons.phonelink_lock_rounded,
+                size: 16,
+              ),
+              label: Text(
+                _currentUser.twoFactorEnabled
+                    ? 'Kelola Keamanan & 2FA'
+                    : 'Aktifkan 2FA (Authenticator)',
+              ),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: _currentUser.twoFactorEnabled
+                    ? const Color(0xFF10B981)
+                    : const Color(0xFF2563EB),
+                side: BorderSide(
+                  color: _currentUser.twoFactorEnabled
+                      ? const Color(0xFF10B981)
+                      : const Color(0xFF2563EB),
+                ),
+                padding: const EdgeInsets.symmetric(vertical: 11),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+            ),
           ),
           // ── Quick action buttons ─────────────────────────────────────────
           if (!_currentUser.isAdmin) ...[
