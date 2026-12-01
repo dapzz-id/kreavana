@@ -63,7 +63,9 @@ return Application::configure(basePath: dirname(__DIR__))
                 ], $e->getStatusCode());
             }
 
-            $debugMessage = env('APP_DEBUG') ? $e->getMessage() : null;
+            $debugMessage = (app()->environment(['local', 'testing']) && config('app.debug'))
+                ? $e->getMessage()
+                : null;
 
             return response()->json([
                 'status' => false,

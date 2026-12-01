@@ -2,20 +2,26 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\User;
+use Carbon\Carbon;
 use Closure;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
 class TouchLastOnline
 {
     public function handle(Request $request, Closure $next): Response
     {
-        $user = auth('api')->user() ?? $request->user();
-        if ($user) {
-            // Update last_online if more than 10 seconds since last recorded online
-            if (!$user->last_online || now()->diffInSeconds(\Carbon\Carbon::parse($user->last_online)) > 10) {
-                $user->update(['last_online' => now()]);
+        if (!$request->isMethodSafe() || $request->isMethod('GET')) {
+            $user = auth('api')->user() ?? $request->user();
+            if ($user && !$request->isMethod('OPTIONS') && !$request->isMethod('HEAD')) {
+                // Throttle DB write to once per 60s via direct single-column query to minimize PostgreSQL MVCC churn
+                $lastOnline = $user->last_online ? Carbon::parse($user->last_online) : null;
+                if (!$lastOnline || abs(now()->diffInSeconds($lastOnline)) >= 60) {
+                    $now = now();
+                    User::whereKey($user->id)->update(['last_online' => $now]);
+                    $user->last_online = $now;
+                }
             }
         }
 

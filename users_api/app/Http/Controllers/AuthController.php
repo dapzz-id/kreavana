@@ -514,7 +514,7 @@ class AuthController
             return response()->json([
                 'status' => false,
                 'message' => 'Terjadi kesalahan saat memproses login sosial.',
-                'error' => env('APP_DEBUG') ? $e->getMessage() : null,
+                'error' => (app()->environment(['local', 'testing']) && config('app.debug')) ? $e->getMessage() : null,
             ], 500);
         }
     }
@@ -524,6 +524,11 @@ class AuthController
      */
     private function issueMfaChallengeResponse(User $user, string $clientId, string $authMethod, Request $request)
     {
+        // Opportunistic lightweight cleanup (5% probability) to keep mfa_login_challenges table tiny 24/7
+        if (random_int(1, 20) === 1) {
+            \App\Models\MfaLoginChallenge::where('expires_at', '<', now()->subHour())->delete();
+        }
+
         $rawChallengeToken = \Illuminate\Support\Str::random(64);
         \App\Models\MfaLoginChallenge::create([
             'user_id' => $user->id,

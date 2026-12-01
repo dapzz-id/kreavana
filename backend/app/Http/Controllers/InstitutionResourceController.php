@@ -89,12 +89,7 @@ class InstitutionResourceController extends Controller
         $role = 'admin';
         $permissions = self::ALL_INSTITUTION_PERMISSIONS;
 
-        $memberRecord = InstitutionResource::where('resource_type', 'members')
-            ->where(function ($q) use ($user) {
-                $q->where('metadata->email', $user->email)
-                  ->orWhere('metadata->user_id', $user->id)
-                  ->orWhere('metadata->username', $user->username);
-            })->first();
+        $memberRecord = InstitutionResource::findCachedMemberRecord($user);
 
         if ($memberRecord && $memberRecord->user_id !== $user->id) {
             $meta = is_array($memberRecord->metadata) ? $memberRecord->metadata : [];

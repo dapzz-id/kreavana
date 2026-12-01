@@ -163,7 +163,7 @@ class UsersApiClient
                 'success' => false,
                 'status' => 503,
                 'message' => 'Layanan Universal Identity sedang tidak dapat dijangkau.',
-                'error' => env('APP_DEBUG') ? $e->getMessage() : null,
+                'error' => (app()->environment(['local', 'testing']) && config('app.debug')) ? $e->getMessage() : null,
             ];
         }
     }
@@ -217,7 +217,7 @@ class UsersApiClient
                 'success' => false,
                 'status' => 503,
                 'message' => 'Layanan Universal Identity sedang tidak dapat dijangkau.',
-                'error' => env('APP_DEBUG') ? $e->getMessage() : null,
+                'error' => (app()->environment(['local', 'testing']) && config('app.debug')) ? $e->getMessage() : null,
             ];
         }
     }
@@ -279,7 +279,7 @@ class UsersApiClient
                 'success' => false,
                 'status' => 503,
                 'message' => 'Layanan Universal Identity sedang tidak dapat dijangkau.',
-                'error' => env('APP_DEBUG') ? $e->getMessage() : null,
+                'error' => (app()->environment(['local', 'testing']) && config('app.debug')) ? $e->getMessage() : null,
             ];
         }
     }
@@ -481,7 +481,7 @@ class UsersApiClient
                 'success' => false,
                 'status' => 503,
                 'message' => 'Layanan Universal Identity sedang tidak dapat dijangkau.',
-                'error' => env('APP_DEBUG') ? $e->getMessage() : null,
+                'error' => (app()->environment(['local', 'testing']) && config('app.debug')) ? $e->getMessage() : null,
             ];
         }
     }
@@ -583,7 +583,7 @@ class UsersApiClient
                 'status' => 503,
                 'message' => 'Layanan Universal Identity sedang tidak dapat dijangkau.',
                 'error_code' => 'service_unavailable',
-                'error' => env('APP_DEBUG') ? $e->getMessage() : null,
+                'error' => (app()->environment(['local', 'testing']) && config('app.debug')) ? $e->getMessage() : null,
             ];
         }
     }

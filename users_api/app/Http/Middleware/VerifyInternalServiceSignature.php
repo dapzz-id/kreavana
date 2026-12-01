@@ -35,7 +35,7 @@ class VerifyInternalServiceSignature
             ], 401);
         }
 
-        $app = ClientApp::where('client_id', $clientId)->where('is_active', true)->first();
+        $app = ClientApp::findActiveCached((string) $clientId);
 
         if (!$app || empty($app->client_secret)) {
             return response()->json([
