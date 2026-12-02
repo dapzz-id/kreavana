@@ -192,10 +192,12 @@ ensure_composer_octane_installed "${BACKEND_DIR}"
 ensure_composer_octane_installed "${USERS_API_DIR}"
 
 upsert_env "${BACKEND_DIR}/.env" "OCTANE_SERVER" "swoole"
+upsert_env "${BACKEND_DIR}/.env" "OCTANE_HTTPS" "true"
 upsert_env "${BACKEND_DIR}/.env" "OCTANE_MAX_REQUESTS" "${OCTANE_MAX_REQUESTS}"
 upsert_env "${BACKEND_DIR}/.env" "TRUSTED_PROXIES" "127.0.0.1,::1"
 
 upsert_env "${USERS_API_DIR}/.env" "OCTANE_SERVER" "swoole"
+upsert_env "${USERS_API_DIR}/.env" "OCTANE_HTTPS" "true"
 upsert_env "${USERS_API_DIR}/.env" "OCTANE_MAX_REQUESTS" "${OCTANE_MAX_REQUESTS}"
 upsert_env "${USERS_API_DIR}/.env" "TRUSTED_PROXIES" "127.0.0.1,::1"
 
@@ -345,8 +347,12 @@ Untuk mengalihkan Nginx dari PHP-FPM ke Octane dengan Zero-Downtime Fallback:
 Gunakan blok location berikut pada server block dev-api.kreavana.com (:8000)
 dan auth-dev.kreavana.com (:8001), lalu jalankan `sudo nginx -t && sudo systemctl reload nginx`:
 
+    location = /index.php {
+        try_files /not_exists @octane;
+    }
+
     location / {
-        try_files $uri $uri/ @octane;
+        try_files $uri @octane;
     }
 
     location @octane {
@@ -354,7 +360,6 @@ dan auth-dev.kreavana.com (:8001), lalu jalankan `sudo nginx -t && sudo systemct
         proxy_set_header Host $http_host;
         proxy_set_header Scheme $scheme;
         proxy_set_header SERVER_PORT $server_port;
-        proxy_set_header REMOTE_ADDR $remote_addr;
         proxy_set_header X-Forwarded-For $remote_addr;
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_set_header X-Forwarded-Host $http_host;
@@ -362,8 +367,7 @@ dan auth-dev.kreavana.com (:8001), lalu jalankan `sudo nginx -t && sudo systemct
         proxy_set_header Connection "";
         proxy_connect_timeout 3s;
         proxy_read_timeout 60s;
-        proxy_intercept_errors on;
-        error_page 502 503 504 = @phpfpm_fallback;
+        error_page 502 504 = @phpfpm_fallback;
         # Ganti 8000 -> 8001 untuk auth-dev.kreavana.com:
         proxy_pass http://127.0.0.1:8000;
     }
