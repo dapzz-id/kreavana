@@ -116,7 +116,48 @@ ensure_runtime_permissions() {
   fi
 }
 
-echo "[3/6] Menyinkronkan variabel .env, izin direktori runtime (www-data), & cache konfigurasi..."
+ensure_composer_octane_installed() {
+  local app_dir="$1"
+  if [ -f "${app_dir}/vendor/laravel/octane/src/Octane.php" ]; then
+    return 0
+  fi
+
+  echo "  -> Paket laravel/octane belum terpasang di ${app_dir}/vendor; menjalankan composer install..."
+  local composer_bin=""
+  for candidate in "$(command -v composer 2>/dev/null || true)" /usr/local/bin/composer /usr/bin/composer; do
+    if [ -n "$candidate" ] && [ -f "$candidate" ]; then
+      composer_bin="$candidate"
+      break
+    fi
+  done
+
+  if [ -z "$composer_bin" ]; then
+    echo "ERROR: Binary composer tidak ditemukan di /usr/local/bin/composer maupun /usr/bin/composer." >&2
+    exit 1
+  fi
+
+  local dir_owner=""
+  dir_owner=$(stat -c '%u:%g' "${app_dir}/artisan" 2>/dev/null || true)
+
+  (
+    cd "$app_dir"
+    HOME=/root COMPOSER_ALLOW_SUPERUSER=1 "$PHP_BIN" "$composer_bin" install \
+      --no-dev \
+      --no-interaction \
+      --prefer-dist \
+      --optimize-autoloader \
+      --no-scripts
+  )
+
+  if [ -n "$dir_owner" ] && [ -d "${app_dir}/vendor" ]; then
+    chown -R "$dir_owner" "${app_dir}/vendor" || true
+  fi
+}
+
+echo "[3/6] Menyinkronkan paket Composer, variabel .env, izin runtime (www-data), & cache konfigurasi..."
+ensure_composer_octane_installed "${BACKEND_DIR}"
+ensure_composer_octane_installed "${USERS_API_DIR}"
+
 upsert_env "${BACKEND_DIR}/.env" "OCTANE_SERVER" "swoole"
 upsert_env "${BACKEND_DIR}/.env" "OCTANE_MAX_REQUESTS" "${OCTANE_MAX_REQUESTS}"
 upsert_env "${BACKEND_DIR}/.env" "TRUSTED_PROXIES" "127.0.0.1,::1"
@@ -128,8 +169,14 @@ upsert_env "${USERS_API_DIR}/.env" "TRUSTED_PROXIES" "127.0.0.1,::1"
 ensure_runtime_permissions "${BACKEND_DIR}"
 ensure_runtime_permissions "${USERS_API_DIR}"
 
+rm -f "${BACKEND_DIR}/bootstrap/cache/services.php" "${BACKEND_DIR}/bootstrap/cache/packages.php"
+rm -f "${USERS_API_DIR}/bootstrap/cache/services.php" "${USERS_API_DIR}/bootstrap/cache/packages.php"
+
+sudo -u www-data "$PHP_BIN" "${BACKEND_DIR}/artisan" package:discover --ansi --no-interaction
 sudo -u www-data "$PHP_BIN" "${BACKEND_DIR}/artisan" config:cache --no-interaction
 sudo -u www-data "$PHP_BIN" "${BACKEND_DIR}/artisan" route:cache --no-interaction
+
+sudo -u www-data "$PHP_BIN" "${USERS_API_DIR}/artisan" package:discover --ansi --no-interaction
 sudo -u www-data "$PHP_BIN" "${USERS_API_DIR}/artisan" config:cache --no-interaction
 sudo -u www-data "$PHP_BIN" "${USERS_API_DIR}/artisan" route:cache --no-interaction
 

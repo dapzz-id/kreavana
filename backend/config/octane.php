@@ -24,6 +24,11 @@ use Laravel\Octane\Listeners\ReportException;
 use Laravel\Octane\Listeners\StopWorkerIfNecessary;
 use Laravel\Octane\Octane;
 
+$hasOctane = class_exists(Octane::class);
+$nextOperationListeners = $hasOctane ? Octane::prepareApplicationForNextOperation() : [];
+$nextRequestListeners = $hasOctane ? Octane::prepareApplicationForNextRequest() : [];
+$warmServices = $hasOctane ? Octane::defaultServicesToWarm() : [];
+
 return [
 
     /*
@@ -58,8 +63,8 @@ return [
         ],
 
         RequestReceived::class => [
-            ...Octane::prepareApplicationForNextOperation(),
-            ...Octane::prepareApplicationForNextRequest(),
+            ...$nextOperationListeners,
+            ...$nextRequestListeners,
             FlushOctaneAuthState::class,
         ],
 
@@ -73,7 +78,7 @@ return [
         ],
 
         TaskReceived::class => [
-            ...Octane::prepareApplicationForNextOperation(),
+            ...$nextOperationListeners,
             FlushOctaneAuthState::class,
         ],
 
@@ -82,7 +87,7 @@ return [
         ],
 
         TickReceived::class => [
-            ...Octane::prepareApplicationForNextOperation(),
+            ...$nextOperationListeners,
             FlushOctaneAuthState::class,
         ],
 
@@ -120,7 +125,7 @@ return [
     */
 
     'warm' => [
-        ...Octane::defaultServicesToWarm(),
+        ...$warmServices,
     ],
 
     'flush' => [
