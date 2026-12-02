@@ -154,6 +154,33 @@ ensure_composer_octane_installed() {
   fi
 }
 
+ensure_app_key_present() {
+  local app_dir="$1"
+  local env_file="${app_dir}/.env"
+  if [ ! -f "$env_file" ]; then
+    return 0
+  fi
+
+  local current_key=""
+  current_key=$(grep -E '^APP_KEY=' "$env_file" | tail -n 1 | cut -d= -f2- | tr -d ' "\047\r\n' || true)
+  if [ -z "$current_key" ]; then
+    echo "  -> APP_KEY kosong/belum diset di ${env_file}; membuat APP_KEY AES-256 baru..."
+    if ! grep -qE '^APP_KEY=' "$env_file"; then
+      printf '\nAPP_KEY=\n' >> "$env_file"
+    fi
+    rm -f "${app_dir}/bootstrap/cache/config.php"
+    "$PHP_BIN" "${app_dir}/artisan" key:generate --force --no-interaction
+    local orig_owner=""
+    orig_owner=$(stat -c '%u:%g' "$env_file" 2>/dev/null || true)
+    if [ -n "$orig_owner" ]; then
+      chown "${orig_owner%:*}:www-data" "$env_file" 2>/dev/null || chgrp www-data "$env_file" || true
+    else
+      chgrp www-data "$env_file" || true
+    fi
+    chmod g+r,o-rwx "$env_file" || true
+  fi
+}
+
 echo "[3/6] Menyinkronkan paket Composer, variabel .env, izin runtime (www-data), & cache konfigurasi..."
 ensure_composer_octane_installed "${BACKEND_DIR}"
 ensure_composer_octane_installed "${USERS_API_DIR}"
@@ -168,6 +195,9 @@ upsert_env "${USERS_API_DIR}/.env" "TRUSTED_PROXIES" "127.0.0.1,::1"
 
 ensure_runtime_permissions "${BACKEND_DIR}"
 ensure_runtime_permissions "${USERS_API_DIR}"
+
+ensure_app_key_present "${BACKEND_DIR}"
+ensure_app_key_present "${USERS_API_DIR}"
 
 rm -f "${BACKEND_DIR}/bootstrap/cache/services.php" "${BACKEND_DIR}/bootstrap/cache/packages.php"
 rm -f "${USERS_API_DIR}/bootstrap/cache/services.php" "${USERS_API_DIR}/bootstrap/cache/packages.php"
