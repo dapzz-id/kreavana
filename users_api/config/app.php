@@ -22,4 +22,6 @@ return [
     'maintenance' => [
         'driver' => 'file',
     ],
+    'trusted_hosts' => env('TRUSTED_HOSTS', ''),
+    'trusted_proxies' => env('TRUSTED_PROXIES', '127.0.0.1,::1'),
 ];

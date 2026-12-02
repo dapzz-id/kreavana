@@ -18,7 +18,7 @@ class AuthenticateJwt
     public function handle(Request $request, Closure $next): Response
     {
         try {
-            $user = JWTAuth::parseToken()->authenticate();
+            $user = JWTAuth::setRequest($request)->unsetToken()->parseToken()->authenticate();
 
             if (!$user) {
                 return response()->json([

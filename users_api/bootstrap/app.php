@@ -22,11 +22,14 @@ return Application::configure(basePath: dirname(__DIR__))
             ],
             array_map(
                 static fn (string $h) => '^(.+\.)?' . preg_quote(trim($h)) . '$',
-                array_filter(explode(',', (string) env('TRUSTED_HOSTS', '')))
+                array_filter(explode(',', (string) config('app.trusted_hosts', '')))
             )
         ))));
 
-        $middleware->prepend(\App\Http\Middleware\EnforceJsonSecurity::class);
+        $middleware->prepend([
+            \App\Http\Middleware\EnforceJsonSecurity::class,
+            \App\Http\Middleware\ResetRequestAuthState::class,
+        ]);
         $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
 
         $middleware->alias([

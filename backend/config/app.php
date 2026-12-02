@@ -125,4 +125,8 @@ return [
 
     'large_transaction_threshold' => (float) env('LARGE_TRANSACTION_THRESHOLD', 100000000),
 
+    'trusted_hosts' => env('TRUSTED_HOSTS', ''),
+
+    'trusted_proxies' => env('TRUSTED_PROXIES', '127.0.0.1,::1'),
+
 ];

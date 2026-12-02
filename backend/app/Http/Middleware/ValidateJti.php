@@ -19,7 +19,7 @@ class ValidateJti
     public function handle(Request $request, Closure $next): Response
     {
         try {
-            if ($token = JWTAuth::getToken()) {
+            if ($token = JWTAuth::setRequest($request)->unsetToken()->getToken()) {
                 $payload = JWTAuth::getPayload($token);
                 $jti = $payload->get('jti');
 
