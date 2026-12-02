@@ -7,12 +7,12 @@
 #
 # Architecture & Security Guarantees:
 # 1. Installs PHP 8.4 Swoole/OpenSwoole extension from apt (uses existing php8.4).
-# 2. Binds Octane strictly to loopback 127.0.0.1:8000 (backend) & 127.0.0.1:8001 (users_api).
-# 3. Caps workers (2 HTTP + 2 task workers, max-requests=500) -> < 160 MB total RAM.
-# 4. Runs systemd units as non-root (www-data) with NoNewPrivileges & PrivateTmp.
-# 5. Hooks graceful `php8.4 artisan octane:reload` into CI deploy script.
-# 6. Provides/validates Nginx upstream with automatic @phpfpm_fallback on 502/503/504
-#    so traffic seamlessly falls back to php8.4-fpm.sock if Octane ever restarts.
+# 2. Enforces least-privilege setgid (2775, group www-data) on bootstrap/cache & storage
+#    without dirtying git-tracked file modes, preventing tempnam() / log permission errors.
+# 3. Binds Octane strictly to loopback 127.0.0.1:8000 (backend) & 127.0.0.1:8001 (users_api).
+# 4. Caps workers (2 HTTP + 2 task workers, max-requests=500) -> < 160 MB total RAM.
+# 5. Runs systemd units as non-root (www-data) with NoNewPrivileges & PrivateTmp.
+# 6. Hooks permission sync + graceful `octane:reload` into CI deploy script.
 # ==============================================================================
 
 set -euo pipefail
@@ -62,15 +62,61 @@ upsert_env() {
   local key="$2"
   local val="$3"
   if [ -f "$env_file" ]; then
+    local orig_owner=""
+    orig_owner=$(stat -c '%u:%g' "$env_file" 2>/dev/null || true)
     if grep -qE "^${key}=" "$env_file"; then
       sed -i "s|^${key}=.*|${key}=${val}|" "$env_file"
     else
       printf '\n%s=%s\n' "$key" "$val" >> "$env_file"
     fi
+    if [ -n "$orig_owner" ]; then
+      chown "${orig_owner%:*}:www-data" "$env_file" 2>/dev/null || chgrp www-data "$env_file" || true
+    else
+      chgrp www-data "$env_file" || true
+    fi
+    chmod 0640 "$env_file" 2>/dev/null || chmod g+r "$env_file" || true
   fi
 }
 
-echo "[3/6] Menyinkronkan variabel .env Octane & cache konfigurasi..."
+ensure_runtime_permissions() {
+  local app_dir="$1"
+
+  mkdir -p \
+    "${app_dir}/bootstrap/cache" \
+    "${app_dir}/storage/logs" \
+    "${app_dir}/storage/framework/cache/data" \
+    "${app_dir}/storage/framework/sessions" \
+    "${app_dir}/storage/framework/testing" \
+    "${app_dir}/storage/framework/views" \
+    "${app_dir}/storage/app/public" \
+    "${app_dir}/storage/app/private"
+
+  # Set group www-data & setgid (2775) so both www-data and root/deploy keep write access
+  chgrp -R www-data "${app_dir}/bootstrap/cache" "${app_dir}/storage"
+  find "${app_dir}/bootstrap/cache" "${app_dir}/storage" -type d -exec chmod 2775 {} +
+
+  # Ensure runtime cache/log/framework files (excluding git-tracked placeholders/keys) are writable by www-data
+  find "${app_dir}/bootstrap/cache" -type f ! -name '.gitignore' ! -name '.gitkeep' \
+    -exec chown www-data:www-data {} + -exec chmod 0664 {} +
+  find "${app_dir}/storage/logs" "${app_dir}/storage/framework" "${app_dir}/storage/app" \
+    -type f ! -name '.gitignore' ! -name '.gitkeep' \
+    -exec chgrp www-data {} + -exec chmod ug+rw {} +
+
+  # Keep JWT key files readable by www-data without exposing to world
+  for pem in "${app_dir}/storage/"*.pem; do
+    if [ -f "$pem" ]; then
+      chgrp www-data "$pem" || true
+      chmod g+r,o-rwx "$pem" || true
+    fi
+  done
+
+  if [ -f "${app_dir}/.env" ]; then
+    chgrp www-data "${app_dir}/.env" || true
+    chmod g+r,o-rwx "${app_dir}/.env" || true
+  fi
+}
+
+echo "[3/6] Menyinkronkan variabel .env, izin direktori runtime (www-data), & cache konfigurasi..."
 upsert_env "${BACKEND_DIR}/.env" "OCTANE_SERVER" "swoole"
 upsert_env "${BACKEND_DIR}/.env" "OCTANE_MAX_REQUESTS" "${OCTANE_MAX_REQUESTS}"
 upsert_env "${BACKEND_DIR}/.env" "TRUSTED_PROXIES" "127.0.0.1,::1"
@@ -79,10 +125,13 @@ upsert_env "${USERS_API_DIR}/.env" "OCTANE_SERVER" "swoole"
 upsert_env "${USERS_API_DIR}/.env" "OCTANE_MAX_REQUESTS" "${OCTANE_MAX_REQUESTS}"
 upsert_env "${USERS_API_DIR}/.env" "TRUSTED_PROXIES" "127.0.0.1,::1"
 
-sudo -u www-data "$PHP_BIN" "${BACKEND_DIR}/artisan" config:cache
-sudo -u www-data "$PHP_BIN" "${BACKEND_DIR}/artisan" route:cache
-sudo -u www-data "$PHP_BIN" "${USERS_API_DIR}/artisan" config:cache
-sudo -u www-data "$PHP_BIN" "${USERS_API_DIR}/artisan" route:cache
+ensure_runtime_permissions "${BACKEND_DIR}"
+ensure_runtime_permissions "${USERS_API_DIR}"
+
+sudo -u www-data "$PHP_BIN" "${BACKEND_DIR}/artisan" config:cache --no-interaction
+sudo -u www-data "$PHP_BIN" "${BACKEND_DIR}/artisan" route:cache --no-interaction
+sudo -u www-data "$PHP_BIN" "${USERS_API_DIR}/artisan" config:cache --no-interaction
+sudo -u www-data "$PHP_BIN" "${USERS_API_DIR}/artisan" route:cache --no-interaction
 
 echo "[4/6] Menulis hardened systemd service untuk Backend (127.0.0.1:8000) & Users API (127.0.0.1:8001)..."
 cat > /etc/systemd/system/kreavana-octane-backend.service <<EOF
@@ -95,9 +144,11 @@ Type=simple
 User=www-data
 Group=www-data
 WorkingDirectory=${BACKEND_DIR}
+ExecStartPre=-/bin/rm -f ${BACKEND_DIR}/storage/logs/octane-server-state.json
 ExecStart=${PHP_BIN} ${BACKEND_DIR}/artisan octane:start --server=swoole --host=127.0.0.1 --port=8000 --workers=${OCTANE_WORKERS} --task-workers=${OCTANE_TASK_WORKERS} --max-requests=${OCTANE_MAX_REQUESTS} --no-interaction
 ExecReload=${PHP_BIN} ${BACKEND_DIR}/artisan octane:reload --server=swoole --no-interaction
-ExecStop=${PHP_BIN} ${BACKEND_DIR}/artisan octane:stop --server=swoole --no-interaction
+ExecStop=-${PHP_BIN} ${BACKEND_DIR}/artisan octane:stop --server=swoole --no-interaction
+KillSignal=SIGTERM
 Restart=always
 RestartSec=2
 TimeoutStopSec=20
@@ -122,9 +173,11 @@ Type=simple
 User=www-data
 Group=www-data
 WorkingDirectory=${USERS_API_DIR}
+ExecStartPre=-/bin/rm -f ${USERS_API_DIR}/storage/logs/octane-server-state.json
 ExecStart=${PHP_BIN} ${USERS_API_DIR}/artisan octane:start --server=swoole --host=127.0.0.1 --port=8001 --workers=${OCTANE_WORKERS} --task-workers=${OCTANE_TASK_WORKERS} --max-requests=${OCTANE_MAX_REQUESTS} --no-interaction
 ExecReload=${PHP_BIN} ${USERS_API_DIR}/artisan octane:reload --server=swoole --no-interaction
-ExecStop=${PHP_BIN} ${USERS_API_DIR}/artisan octane:stop --server=swoole --no-interaction
+ExecStop=-${PHP_BIN} ${USERS_API_DIR}/artisan octane:stop --server=swoole --no-interaction
+KillSignal=SIGTERM
 Restart=always
 RestartSec=2
 TimeoutStopSec=20
@@ -140,21 +193,45 @@ WantedBy=multi-user.target
 EOF
 
 systemctl daemon-reload
-systemctl enable --now kreavana-octane-backend.service
-systemctl enable --now kreavana-octane-users-api.service
+systemctl enable kreavana-octane-backend.service
+systemctl enable kreavana-octane-users-api.service
+systemctl restart kreavana-octane-backend.service
+systemctl restart kreavana-octane-users-api.service
+
+wait_for_health() {
+  local service_unit="$1"
+  local host_hdr="$2"
+  local url="$3"
+  local attempt
+  for attempt in $(seq 1 15); do
+    if curl -fsS -H "Host: ${host_hdr}" "$url" >/dev/null 2>&1; then
+      return 0
+    fi
+    sleep 1
+  done
+  echo "ERROR: ${service_unit} belum merespons di ${url}. Log terakhir:" >&2
+  journalctl -u "$service_unit" -n 35 --no-pager >&2 || true
+  return 1
+}
 
 echo "[5/6] Memverifikasi health endpoint lokal Octane..."
-sleep 2
-curl -fsS -H "Host: dev-api.kreavana.com" http://127.0.0.1:8000/up >/dev/null
-curl -fsS -H "Host: auth-dev.kreavana.com" http://127.0.0.1:8001/up >/dev/null
+wait_for_health "kreavana-octane-backend.service" "dev-api.kreavana.com" "http://127.0.0.1:8000/up"
+wait_for_health "kreavana-octane-users-api.service" "auth-dev.kreavana.com" "http://127.0.0.1:8001/up"
 echo "  -> OK: Backend (127.0.0.1:8000/up) & Users API (127.0.0.1:8001/up) merespons HTTP 200."
 
-echo "[6/6] Memastikan skrip CI deploy otomatis me-reload worker Octane..."
+echo "[6/6] Memastikan skrip CI deploy otomatis menjaga izin www-data & me-reload worker Octane..."
 if [ -f "$CI_DEPLOY_SCRIPT" ] && ! grep -q "octane:reload" "$CI_DEPLOY_SCRIPT"; then
   cp -a "$CI_DEPLOY_SCRIPT" "${CI_DEPLOY_SCRIPT}.bak.$(date +%Y%m%d%H%M%S)"
   cat >> "$CI_DEPLOY_SCRIPT" <<'EOF'
 
-# Graceful reload Laravel Octane workers if systemd services are active
+# Keep runtime cache/storage writable by www-data after root artisan cache commands & reload Octane workers
+for _dir in /var/www/kreavana-dev/backend /var/www/kreavana-dev/users_api; do
+  if [ -d "${_dir}/bootstrap/cache" ] && [ -d "${_dir}/storage" ]; then
+    chgrp -R www-data "${_dir}/bootstrap/cache" "${_dir}/storage" || true
+    find "${_dir}/bootstrap/cache" "${_dir}/storage" -type d -exec chmod 2775 {} + || true
+    find "${_dir}/bootstrap/cache" -type f ! -name '.gitignore' ! -name '.gitkeep' -exec chown www-data:www-data {} + -exec chmod 0664 {} + || true
+  fi
+done
 if systemctl is-active --quiet kreavana-octane-backend.service; then
   sudo -u www-data /usr/bin/php8.4 /var/www/kreavana-dev/backend/artisan octane:reload --no-interaction || systemctl restart kreavana-octane-backend.service
 fi
@@ -162,8 +239,12 @@ if systemctl is-active --quiet kreavana-octane-users-api.service; then
   sudo -u www-data /usr/bin/php8.4 /var/www/kreavana-dev/users_api/artisan octane:reload --no-interaction || systemctl restart kreavana-octane-users-api.service
 fi
 EOF
-  echo "  -> OK: Hook octane:reload berhasil ditambahkan ke ${CI_DEPLOY_SCRIPT}."
+  echo "  -> OK: Hook izin + octane:reload berhasil ditambahkan ke ${CI_DEPLOY_SCRIPT}."
 fi
+
+echo ""
+echo "File konfigurasi Nginx aktif yang terdeteksi:"
+grep -rlE "dev-api\.kreavana\.com|auth-dev\.kreavana\.com" /etc/nginx/sites-enabled/ /etc/nginx/conf.d/ 2>/dev/null || echo "  (cek di /etc/nginx/sites-available/)"
 
 cat <<'NGINX_HINT'
 
