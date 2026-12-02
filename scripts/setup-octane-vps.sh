@@ -23,8 +23,14 @@ if [ "$(id -u)" -ne 0 ]; then
 fi
 
 APP_ROOT="${KREAVANA_ROOT:-/var/www/kreavana-dev}"
-BACKEND_DIR="${APP_ROOT}/backend"
-USERS_API_DIR="${APP_ROOT}/users_api"
+BACKEND_DIR="${BACKEND_DIR:-${APP_ROOT}/backend}"
+if [ -z "${USERS_API_DIR:-}" ]; then
+  if [ -f "/var/www/kreavana-dev-auth/users_api/artisan" ]; then
+    USERS_API_DIR="/var/www/kreavana-dev-auth/users_api"
+  else
+    USERS_API_DIR="${APP_ROOT}/users_api"
+  fi
+fi
 PHP_BIN="${PHP_BIN:-/usr/bin/php8.4}"
 OCTANE_WORKERS="${OCTANE_WORKERS:-2}"
 OCTANE_TASK_WORKERS="${OCTANE_TASK_WORKERS:-2}"
@@ -297,26 +303,34 @@ wait_for_health "kreavana-octane-users-api.service" "auth-dev.kreavana.com" "htt
 echo "  -> OK: Backend (127.0.0.1:8000/up) & Users API (127.0.0.1:8001/up) merespons HTTP 200."
 
 echo "[6/6] Memastikan skrip CI deploy otomatis menjaga izin www-data & me-reload worker Octane..."
-if [ -f "$CI_DEPLOY_SCRIPT" ] && ! grep -q "octane:reload" "$CI_DEPLOY_SCRIPT"; then
-  cp -a "$CI_DEPLOY_SCRIPT" "${CI_DEPLOY_SCRIPT}.bak.$(date +%Y%m%d%H%M%S)"
-  cat >> "$CI_DEPLOY_SCRIPT" <<'EOF'
+if [ -f "$CI_DEPLOY_SCRIPT" ]; then
+  if grep -q "octane:reload" "$CI_DEPLOY_SCRIPT"; then
+    # Update path jika sebelumnya menunjuk ke /var/www/kreavana-dev/users_api padahal USERS_API_DIR berbeda
+    if [ "$USERS_API_DIR" != "/var/www/kreavana-dev/users_api" ] && grep -q "/var/www/kreavana-dev/users_api" "$CI_DEPLOY_SCRIPT"; then
+      sed -i "s|/var/www/kreavana-dev/users_api|${USERS_API_DIR}|g" "$CI_DEPLOY_SCRIPT"
+      echo "  -> OK: Path USERS_API di ${CI_DEPLOY_SCRIPT} diperbarui ke ${USERS_API_DIR}."
+    fi
+  else
+    cp -a "$CI_DEPLOY_SCRIPT" "${CI_DEPLOY_SCRIPT}.bak.$(date +%Y%m%d%H%M%S)"
+    cat >> "$CI_DEPLOY_SCRIPT" <<EOF
 
 # Keep runtime cache/storage writable by www-data after root artisan cache commands & reload Octane workers
-for _dir in /var/www/kreavana-dev/backend /var/www/kreavana-dev/users_api; do
-  if [ -d "${_dir}/bootstrap/cache" ] && [ -d "${_dir}/storage" ]; then
-    chgrp -R www-data "${_dir}/bootstrap/cache" "${_dir}/storage" || true
-    find "${_dir}/bootstrap/cache" "${_dir}/storage" -type d -exec chmod 2775 {} + || true
-    find "${_dir}/bootstrap/cache" -type f ! -name '.gitignore' ! -name '.gitkeep' -exec chown www-data:www-data {} + -exec chmod 0664 {} + || true
+for _dir in ${BACKEND_DIR} ${USERS_API_DIR}; do
+  if [ -d "\${_dir}/bootstrap/cache" ] && [ -d "\${_dir}/storage" ]; then
+    chgrp -R www-data "\${_dir}/bootstrap/cache" "\${_dir}/storage" || true
+    find "\${_dir}/bootstrap/cache" "\${_dir}/storage" -type d -exec chmod 2775 {} + || true
+    find "\${_dir}/bootstrap/cache" -type f ! -name '.gitignore' ! -name '.gitkeep' -exec chown www-data:www-data {} + -exec chmod 0664 {} + || true
   fi
 done
 if systemctl is-active --quiet kreavana-octane-backend.service; then
-  sudo -u www-data /usr/bin/php8.4 /var/www/kreavana-dev/backend/artisan octane:reload --no-interaction || systemctl restart kreavana-octane-backend.service
+  sudo -u www-data ${PHP_BIN} ${BACKEND_DIR}/artisan octane:reload --no-interaction || systemctl restart kreavana-octane-backend.service
 fi
 if systemctl is-active --quiet kreavana-octane-users-api.service; then
-  sudo -u www-data /usr/bin/php8.4 /var/www/kreavana-dev/users_api/artisan octane:reload --no-interaction || systemctl restart kreavana-octane-users-api.service
+  sudo -u www-data ${PHP_BIN} ${USERS_API_DIR}/artisan octane:reload --no-interaction || systemctl restart kreavana-octane-users-api.service
 fi
 EOF
-  echo "  -> OK: Hook izin + octane:reload berhasil ditambahkan ke ${CI_DEPLOY_SCRIPT}."
+    echo "  -> OK: Hook izin + octane:reload berhasil ditambahkan ke ${CI_DEPLOY_SCRIPT}."
+  fi
 fi
 
 echo ""
