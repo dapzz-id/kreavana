@@ -1,6 +1,8 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../app/theme.dart';
+import '../../../services/system_settings_service.dart';
 import '../../../services/theme_transition_service.dart';
 import '../services/google_auth_service.dart';
 import '../services/auth_service.dart';
@@ -10,6 +12,8 @@ import '../../../services/user_store.dart';
 import '../../../services/app_router.dart';
 import '../../../widgets/social_button.dart';
 import '../../../widgets/app_sweet_alert.dart';
+import '../../../widgets/turnstile_controller.dart';
+import '../../../widgets/turnstile_widget.dart';
 import '../../../utils/app_errors.dart';
 import 'package:go_router/go_router.dart';
 
@@ -25,6 +29,7 @@ class _LoginScreenState extends State<LoginScreen>
   final _formKey = GlobalKey<FormState>();
   final _usernameOrEmailController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _turnstileController = TurnstileController();
 
   bool _obscurePassword = true;
   bool _isLoading = false;
@@ -58,17 +63,29 @@ class _LoginScreenState extends State<LoginScreen>
     _animController.dispose();
     _usernameOrEmailController.dispose();
     _passwordController.dispose();
+    _turnstileController.dispose();
     super.dispose();
   }
 
   void _handleLogin() async {
     setState(() => _errorMessage = null);
     if (_formKey.currentState!.validate()) {
+      if (kIsWeb &&
+          SystemSettingsService.isTurnstileEnabled &&
+          !_turnstileController.isVerified) {
+        setState(() {
+          _errorMessage =
+              'Mohon selesaikan verifikasi keamanan Cloudflare terlebih dahulu.';
+        });
+        return;
+      }
+
       setState(() => _isLoading = true);
 
       final result = await AuthService.login(
         usernameOrEmail: _usernameOrEmailController.text.trim(),
         password: _passwordController.text.trim(),
+        turnstileToken: _turnstileController.token,
       );
 
       if (mounted) {
@@ -110,6 +127,7 @@ class _LoginScreenState extends State<LoginScreen>
               );
             }
           } else {
+            _turnstileController.reset();
             setState(() {
               _isLoading = false;
               _errorMessage = AppErrors.messageFromResult(result);
@@ -826,6 +844,16 @@ class _LoginScreenState extends State<LoginScreen>
           ),
           const SizedBox(height: 18),
 
+          TurnstileWidget(
+            controller: _turnstileController,
+            action: 'login',
+            onError: (msg) {
+              if (mounted) {
+                setState(() => _errorMessage = msg);
+              }
+            },
+          ),
+
           // Primary Submit Button
           SizedBox(
             width: double.infinity,
@@ -987,6 +1015,7 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
   final TextEditingController _otpCtrl = TextEditingController();
   final TextEditingController _newPasswordCtrl = TextEditingController();
   final TextEditingController _confirmPasswordCtrl = TextEditingController();
+  final TurnstileController _turnstileCtrl = TurnstileController();
 
   bool _codeSent = false;
   bool _isSubmitting = false;
@@ -1007,6 +1036,7 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
     _otpCtrl.dispose();
     _newPasswordCtrl.dispose();
     _confirmPasswordCtrl.dispose();
+    _turnstileCtrl.dispose();
     super.dispose();
   }
 
@@ -1017,14 +1047,29 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
       return;
     }
 
+    if (kIsWeb &&
+        SystemSettingsService.isTurnstileEnabled &&
+        !_turnstileCtrl.isVerified) {
+      setState(
+        () => _error =
+            'Mohon selesaikan verifikasi keamanan Cloudflare terlebih dahulu.',
+      );
+      return;
+    }
+
     setState(() {
       _isSubmitting = true;
       _error = null;
       _info = null;
     });
 
-    final res = await AuthService.forgotPassword(email: email);
+    final res = await AuthService.forgotPassword(
+      email: email,
+      turnstileToken: _turnstileCtrl.token,
+    );
     if (!mounted) return;
+
+    _turnstileCtrl.reset();
 
     if (res['status'] == true) {
       setState(() {
@@ -1170,7 +1215,7 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
                   ),
                 ),
               ],
-              if (!_codeSent)
+              if (!_codeSent) ...[
                 TextField(
                   controller: _emailCtrl,
                   enabled: !_isSubmitting,
@@ -1183,8 +1228,18 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
                       borderRadius: BorderRadius.circular(10),
                     ),
                   ),
-                )
-              else ...[
+                ),
+                const SizedBox(height: 12),
+                TurnstileWidget(
+                  controller: _turnstileCtrl,
+                  action: 'forgot_password',
+                  onError: (msg) {
+                    if (mounted) {
+                      setState(() => _error = msg);
+                    }
+                  },
+                ),
+              ] else ...[
                 TextField(
                   controller: _otpCtrl,
                   enabled: !_isSubmitting,

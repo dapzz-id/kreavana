@@ -1,5 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../../app/theme.dart';
+import '../../../services/system_settings_service.dart';
 import '../../../services/theme_transition_service.dart';
 import '../services/google_auth_service.dart';
 import '../services/auth_service.dart';
@@ -10,6 +12,8 @@ import '../../../services/app_router.dart';
 import '../../../utils/app_errors.dart';
 import '../../../widgets/social_button.dart';
 import '../../../widgets/app_sweet_alert.dart';
+import '../../../widgets/turnstile_controller.dart';
+import '../../../widgets/turnstile_widget.dart';
 import 'package:go_router/go_router.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -27,6 +31,7 @@ class _RegisterScreenState extends State<RegisterScreen>
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
+  final _turnstileController = TurnstileController();
 
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
@@ -64,6 +69,7 @@ class _RegisterScreenState extends State<RegisterScreen>
     _emailController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
+    _turnstileController.dispose();
     super.dispose();
   }
 
@@ -77,6 +83,16 @@ class _RegisterScreenState extends State<RegisterScreen>
       return;
     }
     if (_formKey.currentState!.validate()) {
+      if (kIsWeb &&
+          SystemSettingsService.isTurnstileEnabled &&
+          !_turnstileController.isVerified) {
+        setState(() {
+          _errorMessage =
+              'Mohon selesaikan verifikasi keamanan Cloudflare terlebih dahulu.';
+        });
+        return;
+      }
+
       setState(() => _isLoading = true);
 
       final result = await AuthService.register(
@@ -84,6 +100,7 @@ class _RegisterScreenState extends State<RegisterScreen>
         username: _usernameController.text.trim(),
         email: _emailController.text.trim(),
         password: _passwordController.text.trim(),
+        turnstileToken: _turnstileController.token,
       );
 
       if (mounted) {
@@ -99,6 +116,7 @@ class _RegisterScreenState extends State<RegisterScreen>
             extra: {'email': _emailController.text.trim(), 'autoResend': false},
           );
         } else {
+          _turnstileController.reset();
           setState(() {
             _errorMessage = AppErrors.messageFromResult(
               result,
@@ -798,6 +816,16 @@ class _RegisterScreenState extends State<RegisterScreen>
             ],
           ),
           const SizedBox(height: 16),
+
+          TurnstileWidget(
+            controller: _turnstileController,
+            action: 'register',
+            onError: (msg) {
+              if (mounted) {
+                setState(() => _errorMessage = msg);
+              }
+            },
+          ),
 
           // Submit Button
           SizedBox(

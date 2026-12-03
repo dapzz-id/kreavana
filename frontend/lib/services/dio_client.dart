@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'package:dio/dio.dart';
+import 'package:firebase_app_check/firebase_app_check.dart';
+import 'package:flutter/foundation.dart';
 import 'package:kreavana/services/secure_storage_service.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'auth_session_state.dart';
@@ -62,6 +64,19 @@ class DioClient {
           final deviceId = EncryptionService().deviceId;
           if (deviceId != null) {
             options.headers['X-Device-ID'] = deviceId;
+          }
+          if (!kIsWeb &&
+              (defaultTargetPlatform == TargetPlatform.android ||
+                  defaultTargetPlatform == TargetPlatform.iOS) &&
+              _requiresBotAttestation(options.path)) {
+            try {
+              final appCheckToken = await FirebaseAppCheck.instance
+                  .getToken(false)
+                  .timeout(const Duration(seconds: 3));
+              if (appCheckToken != null && appCheckToken.isNotEmpty) {
+                options.headers['X-Firebase-AppCheck'] = appCheckToken;
+              }
+            } catch (_) {}
           }
           return handler.next(options);
         },
@@ -186,5 +201,15 @@ class DioClient {
     }
 
     return false;
+  }
+
+  static bool _requiresBotAttestation(String path) {
+    final normalized = path.toLowerCase();
+    return normalized.endsWith('/auth/login') ||
+        normalized.endsWith('/auth/user/login') ||
+        normalized.endsWith('/auth/creator/login') ||
+        normalized.endsWith('/auth/admin/login') ||
+        normalized.endsWith('/auth/register') ||
+        normalized.endsWith('/auth/forgot-password');
   }
 }

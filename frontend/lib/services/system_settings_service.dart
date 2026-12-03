@@ -7,6 +7,7 @@ class SystemSettingsService {
   SystemSettingsService._();
 
   static const String _cacheKey = 'cached_system_module_statuses';
+  static const String _turnstileSiteKeyCacheKey = 'cached_turnstile_site_key';
 
   static const Map<String, bool> _defaultStatuses = {
     'direct_message_enabled': true,
@@ -21,11 +22,20 @@ class SystemSettingsService {
     'user_registration_enabled': true,
     'creator_registration_enabled': true,
     'maintenance_mode': false,
+    'turnstile_enabled': false,
   };
 
   /// Global notifier yang bisa di-listen oleh UI (Sidebar, Router, Screen, dll)
   static final ValueNotifier<Map<String, bool>> moduleStatuses =
       ValueNotifier<Map<String, bool>>(Map.from(_defaultStatuses));
+
+  /// Public Site Key Cloudflare Turnstile dari server (bukan secret key)
+  static final ValueNotifier<String> turnstileSiteKey =
+      ValueNotifier<String>('');
+
+  static bool get isTurnstileEnabled =>
+      (moduleStatuses.value['turnstile_enabled'] ?? false) &&
+      turnstileSiteKey.value.trim().isNotEmpty;
 
   static bool get isDirectMessageEnabled =>
       moduleStatuses.value['direct_message_enabled'] ?? true;
@@ -76,6 +86,10 @@ class SystemSettingsService {
         });
         moduleStatuses.value = cached;
       }
+      final cachedSiteKey = prefs.getString(_turnstileSiteKeyCacheKey);
+      if (cachedSiteKey != null && cachedSiteKey.trim().isNotEmpty) {
+        turnstileSiteKey.value = cachedSiteKey.trim();
+      }
     } catch (_) {}
 
     try {
@@ -91,10 +105,14 @@ class SystemSettingsService {
             updated[k] = v == 1;
           }
         });
+        final String serverSiteKey =
+            (data['turnstile_site_key']?.toString() ?? '').trim();
+        turnstileSiteKey.value = serverSiteKey;
         moduleStatuses.value = updated;
 
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString(_cacheKey, jsonEncode(updated));
+        await prefs.setString(_turnstileSiteKeyCacheKey, serverSiteKey);
       }
     } catch (_) {}
   }

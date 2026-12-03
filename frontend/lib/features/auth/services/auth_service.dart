@@ -19,12 +19,15 @@ class AuthService {
     required String username,
     required String email,
     required String password,
+    String? turnstileToken,
   }) async {
     final result = await ApiService.post('auth/register', {
       'name': name,
       'username': username,
       'email': email,
       'password': password,
+      if (turnstileToken != null && turnstileToken.trim().isNotEmpty)
+        'cf_turnstile_token': turnstileToken.trim(),
     });
     return result;
   }
@@ -33,10 +36,13 @@ class AuthService {
   static Future<Map<String, dynamic>> login({
     required String usernameOrEmail,
     required String password,
+    String? turnstileToken,
   }) async {
     final result = await ApiService.post('auth/login', {
       'email': usernameOrEmail,
       'password': password,
+      if (turnstileToken != null && turnstileToken.trim().isNotEmpty)
+        'cf_turnstile_token': turnstileToken.trim(),
     });
 
     if (result['status'] == true && result['data'] != null) {
@@ -336,8 +342,13 @@ class AuthService {
   /// Lupa kata sandi (kirim kode OTP 6 digit ke email)
   static Future<Map<String, dynamic>> forgotPassword({
     required String email,
+    String? turnstileToken,
   }) async {
-    return ApiService.post('auth/forgot-password', {'email': email.trim()});
+    return ApiService.post('auth/forgot-password', {
+      'email': email.trim(),
+      if (turnstileToken != null && turnstileToken.trim().isNotEmpty)
+        'cf_turnstile_token': turnstileToken.trim(),
+    });
   }
 
   /// Konfirmasi reset kata sandi dengan kode OTP 6 digit & kata sandi baru

@@ -73,16 +73,16 @@ Route::prefix('payment-providers')->group(function () {
 
 // Auth (Public)
 Route::prefix('auth')->withoutMiddleware(\App\Http\Middleware\ValidateJti::class)->group(function () {
-    Route::post('register', [AuthController::class, 'register'])->middleware(['throttle:auth-register', 'module:user_registration_enabled']);
-    Route::post('login', [AuthController::class, 'login'])->middleware('throttle:auth-login');
+    Route::post('register', [AuthController::class, 'register'])->middleware(['throttle:auth-register', 'module:user_registration_enabled', 'turnstile:register']);
+    Route::post('login', [AuthController::class, 'login'])->middleware(['throttle:auth-login', 'turnstile:login']);
     Route::post('refresh', [AuthController::class, 'refresh'])->middleware('throttle:auth-refresh');
-    Route::post('user/login', [AuthController::class, 'userLogin'])->middleware('throttle:auth-login');
-    Route::post('creator/login', [AuthController::class, 'creatorLogin'])->middleware('throttle:auth-login');
-    Route::post('admin/login', [AuthController::class, 'adminLogin'])->middleware('throttle:auth-login');
+    Route::post('user/login', [AuthController::class, 'userLogin'])->middleware(['throttle:auth-login', 'turnstile:login']);
+    Route::post('creator/login', [AuthController::class, 'creatorLogin'])->middleware(['throttle:auth-login', 'turnstile:login']);
+    Route::post('admin/login', [AuthController::class, 'adminLogin'])->middleware(['throttle:auth-login', 'turnstile:login']);
     Route::post('social', [AuthController::class, 'socialLogin'])->middleware('throttle:auth-login');
     Route::post('verify-email', [AuthController::class, 'verifyEmail'])->middleware('throttle:auth-verify-email');
     Route::post('resend-verification', [AuthController::class, 'resendVerificationCode'])->middleware('throttle:auth-resend-verification');
-    Route::post('forgot-password', [AuthController::class, 'forgotPassword'])->middleware('throttle:auth-forgot-password');
+    Route::post('forgot-password', [AuthController::class, 'forgotPassword'])->middleware(['throttle:auth-forgot-password', 'turnstile:forgot_password']);
     Route::post('reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:auth-reset-password');
     Route::post('mfa/verify', [MfaController::class, 'verifyChallenge'])->middleware('throttle:auth-mfa');
 });

@@ -29,6 +29,10 @@ class AdminSystemSettingController extends Controller
                 'user_registration_enabled' => SystemSetting::get('user_registration_enabled', true),
                 'creator_registration_enabled' => SystemSetting::get('creator_registration_enabled', true),
                 'maintenance_mode' => SystemSetting::get('maintenance_mode', false),
+                'turnstile_enabled' => \App\Services\TurnstileService::isEnabled(),
+                'turnstile_site_key' => \App\Services\TurnstileService::isEnabled()
+                    ? (string) config('turnstile.site_key', '')
+                    : '',
             ],
         ]);
     }
