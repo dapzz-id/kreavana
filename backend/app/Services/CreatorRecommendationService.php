@@ -23,10 +23,18 @@ class CreatorRecommendationService
             ->where('role', \App\Enums\RoleType::Creator)
             ->where('is_creator_approved', true);
 
-        // Eager load creator services to avoid N+1 when retrieving categories
-        $query->with(['creatorServices' => function ($q) {
-            $q->where('status', 'active');
-        }]);
+        // Eager load creator services, default address, & sample portfolios to avoid N+1
+        $query->with([
+            'creatorServices' => function ($q) {
+                $q->where('status', 'active');
+            },
+            'addresses' => function ($q) {
+                $q->where('is_default', true);
+            },
+            'portfolioItems' => function ($q) {
+                $q->limit(2);
+            },
+        ]);
 
         // 1. Service Catalog Filter (Mandatory)
         $query->whereHas('creatorServices', function ($q) use ($filters) {
@@ -41,25 +49,54 @@ class CreatorRecommendationService
             }
         });
 
-        // 2. Sub-Role Filter
+        // 2. Sub-Role Filter (with friendly EO filter aliases)
         if (!empty($filters['sub_role'])) {
-            $query->where('sub_role', $filters['sub_role']);
+            $subRoleFilter = strtolower(trim((string) $filters['sub_role']));
+            if ($subRoleFilter === 'corporate') {
+                $query->where(function ($q) {
+                    $q->where('sub_role', 'corporate')
+                      ->orWhereHas('creatorServices', function ($sq) {
+                          $sq->where('status', 'active')
+                             ->where(function ($kq) {
+                                 $kq->whereRaw('LOWER(category) LIKE ?', ['%corporate%'])
+                                    ->orWhereRaw('LOWER(title) LIKE ?', ['%corporate%']);
+                             });
+                      })
+                      ->orWhereHas('portfolioItems', function ($pq) {
+                          $pq->whereRaw('LOWER(category) LIKE ?', ['%corporate%']);
+                      });
+                });
+            } elseif (in_array($subRoleFilter, ['singer', 'musician'], true)) {
+                $query->whereIn('sub_role', ['singer', 'musician']);
+            } elseif (in_array($subRoleFilter, ['school', 'institution'], true)) {
+                $query->whereIn('sub_role', ['institution', 'school']);
+            } elseif (in_array($subRoleFilter, ['komunitas', 'community'], true)) {
+                $query->where('sub_role', 'community');
+            } else {
+                $query->where('sub_role', $filters['sub_role']);
+            }
         }
 
-        // 3. Region Filter
+        // 3. Region Filter (parameterized LIKE so 'Jakarta' matches 'Jakarta Selatan')
         if (!empty($filters['region'])) {
-            $query->whereHas('addresses', function ($q) use ($filters) {
+            $escapedRegion = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], trim((string) $filters['region']));
+            $query->whereHas('addresses', function ($q) use ($escapedRegion) {
                 $q->where('is_default', true)
-                  ->where('city', $filters['region']);
+                  ->where(function ($aq) use ($escapedRegion) {
+                      $aq->where('city', 'like', "%{$escapedRegion}%")
+                         ->orWhere('province', 'like', "%{$escapedRegion}%");
+                  });
             });
         }
 
-        // Add counts for ranking
-        // Positive Marketplace Reviews (Marketplace Items + Rating > 4)
-        $query->withCount(['marketplaceReviews as positive_marketplace_reviews_count' => function ($q) {
-            $q->where('marketplace_reviews.rating', '>', 4);
-            // We assume MarketplaceReview only exists for successful purchases.
-        }]);
+        // Add counts for ranking and total reviews display
+        $query->withCount([
+            'marketplaceReviews as total_marketplace_reviews_count',
+            'opportunityReviewsReceived as total_contract_reviews_count',
+            'marketplaceReviews as positive_marketplace_reviews_count' => function ($q) {
+                $q->where('marketplace_reviews.rating', '>', 4);
+            },
+        ]);
 
         // Positive Contract Reviews
         // Based on OpportunityReview where related JobContract is completed

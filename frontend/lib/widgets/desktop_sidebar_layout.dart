@@ -22,6 +22,7 @@ import 'sidebar_hover_tile.dart';
 import '../services/badge_service.dart';
 import 'custom_bottom_nav_bar.dart';
 import 'role_navigation_helper.dart';
+import '../features/dashboard/widgets/eo_design_tokens.dart';
 
 class DesktopSidebarLayout extends StatefulWidget {
   final Widget child;
@@ -106,6 +107,8 @@ class _DesktopSidebarLayoutState extends State<DesktopSidebarLayout> {
             uname.contains('sekolah') ||
             uname.contains('smk'));
   }
+
+  bool get _isEventOrganizer => EoDesignTokens.isEventOrganizer(widget.user);
 
   bool get _isCompany {
     final sub = CreatorSidebarMenus.normalizeSubRole(widget.user.subRole);
@@ -780,6 +783,9 @@ class _DesktopSidebarLayoutState extends State<DesktopSidebarLayout> {
 
   Widget _buildUpgradePromoCard(bool isDark) {
     final effectiveUser = currentUserNotifier.value ?? widget.user;
+    if (EoDesignTokens.isEventOrganizer(effectiveUser)) {
+      return EoSidebarPaketProCard(user: effectiveUser, isDark: isDark);
+    }
     final currentTier = effectiveUser.subscriptionTier.toLowerCase();
     final isSuper = currentTier == 'super';
     final isPro = currentTier == 'pro';
@@ -1452,12 +1458,16 @@ class _DesktopSidebarLayoutState extends State<DesktopSidebarLayout> {
             width: sidebarWidth,
             height: double.infinity,
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF141221) : Colors.white,
+              color: _isEventOrganizer
+                  ? (isDark ? EoDesignTokens.bgDark : Colors.white)
+                  : (isDark ? const Color(0xFF141221) : Colors.white),
               border: Border(
                 right: BorderSide(
-                  color: isDark
-                      ? const Color(0xFF2D2A3E)
-                      : Colors.grey.shade200,
+                  color: _isEventOrganizer
+                      ? EoDesignTokens.cardBorder(isDark)
+                      : (isDark
+                          ? const Color(0xFF2D2A3E)
+                          : Colors.grey.shade200),
                   width: 1,
                 ),
               ),
@@ -1595,6 +1605,10 @@ class _DesktopSidebarLayoutState extends State<DesktopSidebarLayout> {
                             ),
                             padding: const EdgeInsets.only(top: 12, bottom: 20),
                             children: [
+                        if (!collapsed && _isEventOrganizer) ...[
+                          _buildSectionHeader('MENU UTAMA', isDark),
+                          const SizedBox(height: 4),
+                        ],
                         _buildNavRow(
                           icon: Icons.home_outlined,
                           label: 'Beranda',
@@ -1611,7 +1625,13 @@ class _DesktopSidebarLayoutState extends State<DesktopSidebarLayout> {
                             isSelected: _isRouteActive('kreavana_ai') || _isRouteActive('ai'),
                             isDark: isDark,
                             isCollapsed: collapsed,
-                            activeColor: _isCompany ? const Color(0xFF2563EB) : const Color(0xFF8B5CF6),
+                            activeColor: (_isCompany || _isEventOrganizer)
+                                ? const Color(0xFF2563EB)
+                                : const Color(0xFF8B5CF6),
+                            trailing: KreavanaAiBadge(
+                              isDark: isDark,
+                              isBlueTheme: _isCompany || _isEventOrganizer,
+                            ),
                           ),
                         if (_isCreatorUser && !_isGovernment && !_isSchool && !_isCompany)
                           _buildNavRow(
@@ -1961,7 +1981,7 @@ class _DesktopSidebarLayoutState extends State<DesktopSidebarLayout> {
                           ),
                           if (!collapsed) ...[
                             const SizedBox(height: 18),
-                            _buildSectionHeader('LAINNYA', isDark),
+                            _buildSectionHeader(_isEventOrganizer ? 'MENU LAINNYA' : 'LAINNYA', isDark),
                           ] else ...[
                             const SizedBox(height: 8),
                           ],
@@ -2017,7 +2037,7 @@ class _DesktopSidebarLayoutState extends State<DesktopSidebarLayout> {
                           ],
                           if (!collapsed) ...[
                             const SizedBox(height: 18),
-                            _buildSectionHeader('LAINNYA', isDark),
+                            _buildSectionHeader(_isEventOrganizer ? 'MENU LAINNYA' : 'LAINNYA', isDark),
                           ] else ...[
                             const SizedBox(height: 8),
                           ],

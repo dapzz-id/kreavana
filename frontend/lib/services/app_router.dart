@@ -26,6 +26,7 @@ import '../screens/direct_message_screen.dart';
 import '../screens/global_search_screen.dart';
 import '../screens/creator_service_screen.dart';
 import '../screens/laporan_screen.dart';
+import '../screens/grafik_screen.dart';
 import '../features/dashboard/screens/community_dashboard_screen.dart';
 import '../screens/topup_screen.dart';
 import '../screens/withdraw_screen.dart';
@@ -162,6 +163,9 @@ class AppRoutes {
 
   // Agenda & Kalender
   static const creatorCalendar = '/agenda/kalender';
+
+  // Analitik & Grafik
+  static const grafik = '/grafik';
 
   /// Index → URL mapping untuk pengguna reguler / kreator / klien
   static const Map<int, String> indexRouteMap = {
@@ -1036,6 +1040,14 @@ final GoRouter appRouter = GoRouter(
           user: user,
           onUserUpdated: (u) => currentUserNotifier.value = u,
         );
+      },
+    ),
+    GoRoute(
+      path: AppRoutes.grafik,
+      name: 'grafik',
+      builder: (context, state) {
+        final user = currentUserNotifier.value ?? UserModel.guest();
+        return GrafikScreen(user: user);
       },
     ),
 

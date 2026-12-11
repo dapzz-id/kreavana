@@ -471,7 +471,7 @@ class DashboardService extends BaseService implements DashboardServiceInterface
     {
         return $users->map(function ($user) {
             $services = $user->creatorServices ?? collect();
-            $minPrice = $services->isNotEmpty() ? $services->min('price') : 500000;
+            $minPrice = $services->isNotEmpty() ? $services->min('price') : null;
             $city = $user->addresses?->first()?->city ?? 'Indonesia';
             $portfolioImages = $user->portfolioItems?->pluck('image_url')->filter()->values()->all() ?? [];
 
@@ -482,21 +482,34 @@ class DashboardService extends BaseService implements DashboardServiceInterface
                 ?? (!empty($portfolioImages) ? $portfolioImages[0] : null)
                 ?? $user->avatar_url;
 
+            $contractReviewsCount = (int) ($user->total_contract_reviews_count ?? $user->positive_contract_reviews_count ?? 0);
+            $marketReviewsCount = (int) ($user->total_marketplace_reviews_count ?? $user->positive_marketplace_reviews_count ?? 0);
+            $totalReviewsCount = $contractReviewsCount + $marketReviewsCount;
+
+            $rawRating = $user->rating
+                ?? $user->avg_contract_rating
+                ?? $user->avg_marketplace_rating;
+            $formattedRating = $rawRating !== null
+                ? number_format((float) $rawRating, 1)
+                : '0.0';
+
             return [
                 'id' => $user->id,
                 'user_id' => $user->id,
                 'username' => $user->username,
                 'name' => $user->name,
+                'sub_role' => $subRoleVal,
                 'category' => $category,
-                'rating' => number_format((float) ($user->rating ?? 5.0), 1),
-                'review_count' => (int) ($user->positive_marketplace_reviews_count ?? 0) + (int) ($user->positive_contract_reviews_count ?? 0),
+                'rating' => $formattedRating,
+                'review_count' => $totalReviewsCount,
+                'is_verified' => (bool) ($user->is_creator_approved || $user->is_verified || $user->email_verified_at !== null),
                 'avatar_url' => $user->avatar_url,
                 'cover_url' => $coverUrl,
                 'thumbnail_url' => $firstService?->thumbnail_url,
                 'location' => $city,
-                'starting_price' => 'Rp ' . number_format($minPrice, 0, ',', '.'),
+                'starting_price' => $minPrice !== null ? 'Rp ' . number_format((float) $minPrice, 0, ',', '.') : null,
                 'portfolio_images' => $portfolioImages,
-                'phone' => $user->phone ?? '081298765432',
+                'phone' => $user->phone,
             ];
         })->toArray();
     }

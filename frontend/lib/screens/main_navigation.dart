@@ -45,6 +45,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'not_found_screen.dart';
 import '../services/badge_service.dart';
 import '../widgets/role_navigation_helper.dart';
+import '../features/dashboard/widgets/eo_design_tokens.dart';
 
 class MainNavigation extends StatefulWidget {
   final UserModel initialUser;
@@ -299,7 +300,7 @@ class _MainNavigationState extends State<MainNavigation> {
       _currentUser,
     );
     final activeColor = isAi
-        ? (_isCompany ? defaultAccent : const Color(0xFF8B5CF6))
+        ? ((_isCompany || _isEventOrganizer) ? defaultAccent : const Color(0xFF8B5CF6))
         : defaultAccent;
 
     return SidebarHoverTile(
@@ -323,13 +324,9 @@ class _MainNavigationState extends State<MainNavigation> {
       isCollapsed: isCollapsed,
       activeColor: activeColor,
       trailing: isAi
-          ? Text(
-              'AI',
-              style: TextStyle(
-                color: _isCompany ? defaultAccent : const Color(0xFF8B5CF6),
-                fontSize: 10,
-                fontWeight: FontWeight.w900,
-              ),
+          ? KreavanaAiBadge(
+              isDark: isDark,
+              isBlueTheme: _isCompany || _isEventOrganizer,
             )
           : null,
     );
@@ -365,6 +362,8 @@ class _MainNavigationState extends State<MainNavigation> {
 
   bool get _hasSpecificCreatorSubRole =>
       CreatorSidebarMenus.hasSpecificSubRole(_currentUser.subRole);
+
+  bool get _isEventOrganizer => EoDesignTokens.isEventOrganizer(_currentUser);
 
   bool get _isCompany {
     final sub = CreatorSidebarMenus.normalizeSubRole(_currentUser.subRole);
@@ -525,6 +524,9 @@ class _MainNavigationState extends State<MainNavigation> {
   Widget _buildUpgradePromoCard(bool isDark, {bool isCollapsed = false}) {
     if (isCollapsed) return const SizedBox.shrink();
     final effectiveUser = currentUserNotifier.value ?? _currentUser;
+    if (EoDesignTokens.isEventOrganizer(effectiveUser)) {
+      return EoSidebarPaketProCard(user: effectiveUser, isDark: isDark);
+    }
     final currentTier = effectiveUser.subscriptionTier.toLowerCase();
     final isSuper = currentTier == 'super';
     final isPro = currentTier == 'pro';
@@ -851,7 +853,11 @@ class _MainNavigationState extends State<MainNavigation> {
         );
       }),
       const SizedBox(height: 18),
-      _buildSidebarSectionHeader('LAINNYA', isDark, isCollapsed: isCollapsed),
+      _buildSidebarSectionHeader(
+        _isEventOrganizer ? 'MENU LAINNYA' : 'LAINNYA',
+        isDark,
+        isCollapsed: isCollapsed,
+      ),
       if (!_currentUser.isClient &&
           CreatorSidebarMenus.showKolaborasiInLainnya(_currentUser.subRole) &&
           (SystemSettingsService.isCollaborationEnabled || _currentUser.isAdmin))
@@ -993,6 +999,10 @@ class _MainNavigationState extends State<MainNavigation> {
     }
 
     return [
+      if (!isCollapsed && _isEventOrganizer) ...[
+        _buildSidebarSectionHeader('MENU UTAMA', isDark, isCollapsed: isCollapsed),
+        const SizedBox(height: 4),
+      ],
       _buildSidebarItem(
         icon: Icons.home_outlined,
         activeIcon: Icons.home,
@@ -2034,12 +2044,16 @@ class _MainNavigationState extends State<MainNavigation> {
               width: sidebarWidth,
               height: double.infinity,
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF141221) : Colors.white,
+                color: _isEventOrganizer
+                    ? (isDark ? EoDesignTokens.bgDark : Colors.white)
+                    : (isDark ? const Color(0xFF141221) : Colors.white),
                 border: Border(
                   right: BorderSide(
-                    color: isDark
-                        ? const Color(0xFF2D2A3E)
-                        : Colors.grey.shade200,
+                    color: _isEventOrganizer
+                        ? EoDesignTokens.cardBorder(isDark)
+                        : (isDark
+                            ? const Color(0xFF2D2A3E)
+                            : Colors.grey.shade200),
                     width: 1,
                   ),
                 ),

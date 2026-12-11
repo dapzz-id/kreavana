@@ -214,7 +214,14 @@ class SubRoleThemeEngine {
       slug: 'event_organizer',
       label: 'Event Organizer (Client)',
       icon: Icons.festival_rounded,
-      primaryColor: Color(0xFF0284C7), // Sky Cyan
+      primaryColor: Color(0xFF2563EB), // Minimalist SaaS Blue
+      description: 'Perekrutan kru panggung, MC, & talent untuk konser/event',
+    ),
+    'eo': SubRoleThemeConfig(
+      slug: 'eo',
+      label: 'Event Organizer (Client)',
+      icon: Icons.festival_rounded,
+      primaryColor: Color(0xFF2563EB), // Minimalist SaaS Blue
       description: 'Perekrutan kru panggung, MC, & talent untuk konser/event',
     ),
     'brand_agency': SubRoleThemeConfig(
@@ -281,7 +288,14 @@ class SubRoleThemeEngine {
       slug: 'event_organizer',
       label: 'Event Organizer',
       icon: Icons.festival_rounded,
-      primaryColor: Color(0xFF0284C7), // Sky Cyan
+      primaryColor: Color(0xFF2563EB), // Minimalist SaaS Blue
+      description: 'Penyelenggara konser, pameran, & event',
+    ),
+    'eo': SubRoleThemeConfig(
+      slug: 'eo',
+      label: 'Event Organizer',
+      icon: Icons.festival_rounded,
+      primaryColor: Color(0xFF2563EB), // Minimalist SaaS Blue
       description: 'Penyelenggara konser, pameran, & event',
     ),
     'photographer': SubRoleThemeConfig(

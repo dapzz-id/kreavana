@@ -37,11 +37,25 @@ class RecommendationController extends Controller
         if ($perPage < 1 || $perPage > 50) {
             return $this->errorResponse('per_page must be between 1 and 50.', 422);
         }
+        if ((!empty($filters['region']) && mb_strlen((string) $filters['region']) > 100) ||
+            (!empty($filters['category']) && mb_strlen((string) $filters['category']) > 100)) {
+            return $this->errorResponse('Filter parameter length exceeded.', 422);
+        }
 
         if (!empty($filters['sub_role'])) {
-            $enum = \App\Enums\CreatorSubRole::tryFrom($filters['sub_role']);
-            if (!$enum) {
-                return $this->errorResponse('Invalid sub_role provided.', 422);
+            $normalizedSubRole = strtolower(trim((string) $filters['sub_role']));
+            $allowedAliases = ['corporate', 'school', 'komunitas'];
+            if ($normalizedSubRole === 'school') {
+                $filters['sub_role'] = 'institution';
+            } elseif ($normalizedSubRole === 'komunitas') {
+                $filters['sub_role'] = 'community';
+            } elseif ($normalizedSubRole === 'corporate') {
+                $filters['sub_role'] = 'corporate';
+            } else {
+                $enum = \App\Enums\CreatorSubRole::tryFrom($filters['sub_role']);
+                if (!$enum) {
+                    return $this->errorResponse('Invalid sub_role provided.', 422);
+                }
             }
         }
 
@@ -57,19 +71,42 @@ class RecommendationController extends Controller
 
         // Format response
         $data = collect($paginator->items())->map(function ($creator) {
+            $activeServices = $creator->creatorServices->where('status', 'active');
+            $firstService = $activeServices->first();
+            $minPrice = $activeServices->isNotEmpty() ? $activeServices->min('price') : null;
+            $portfolioImage = $creator->portfolioItems?->pluck('image_url')->filter()->first();
+            $defaultAddress = $creator->addresses?->first();
+            $location = $defaultAddress?->city ?? $defaultAddress?->province ?? 'Indonesia';
+            $subRoleVal = is_string($creator->sub_role) ? $creator->sub_role : $creator->sub_role?->value;
+            $categoryLabel = match ($subRoleVal) {
+                'institution', 'school' => 'School / Institusi',
+                'community' => 'Komunitas',
+                'singer', 'musician' => 'Singer / Musisi',
+                'mc' => 'MC',
+                default => $subRoleVal ? ucwords(str_replace('_', ' ', $subRoleVal)) : 'Kreator',
+            };
+            $totalReviews = (int) ($creator->total_marketplace_reviews_count ?? $creator->positive_marketplace_reviews_count ?? 0)
+                + (int) ($creator->total_contract_reviews_count ?? $creator->positive_contract_reviews_count ?? 0);
+
             return [
                 'id' => $creator->id,
+                'user_id' => $creator->id,
                 'name' => $creator->name,
                 'username' => $creator->username,
                 'avatar_url' => $creator->avatar_url,
-                'sub_role' => is_string($creator->sub_role) ? $creator->sub_role : $creator->sub_role?->value,
+                'cover_url' => $firstService?->thumbnail_url ?? $portfolioImage ?? $creator->avatar_url,
+                'sub_role' => $subRoleVal,
+                'category' => $categoryLabel,
+                'location' => $location,
+                'starting_price' => $minPrice !== null ? 'Rp ' . number_format((float) $minPrice, 0, ',', '.') : null,
+                'is_verified' => (bool) ($creator->is_creator_approved || $creator->is_verified || $creator->email_verified_at !== null),
+                'review_count' => $totalReviews,
                 'performance_boost' => $creator->performance_boost,
                 'positive_marketplace_reviews_count' => $creator->positive_marketplace_reviews_count,
                 'positive_contract_reviews_count' => $creator->positive_contract_reviews_count,
-                'rating' => round($creator->rating, 2),
+                'rating' => round((float) $creator->rating, 2),
                 // Expose basic service categories
-                'service_categories' => $creator->creatorServices
-                    ->where('status', 'active')
+                'service_categories' => $activeServices
                     ->pluck('category')
                     ->map(fn($c) => strtolower($c) === 'eo_event_package' ? 'Event' : $c)
                     ->unique()

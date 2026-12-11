@@ -20,19 +20,20 @@ class PresentationDemoSeeder extends Seeder
     {
         // Temukan akun demo
         $eventOrganizer = User::where('email', 'event.organizer@kreavana.id')->first();
+        $eoDemo         = User::where('email', 'eo@kreavana.id')->first();
         $clientDemo     = User::where('email', 'client@kreavana.id')->first();
         $institution    = User::where('email', 'institution@kreavana.id')->first();
         $photographer   = User::where('email', 'photographer@kreavana.id')->first();
         $videographer   = User::where('email', 'videographer@kreavana.id')->first();
         $mc             = User::where('email', 'mc@kreavana.id')->first();
 
-        if (!$eventOrganizer && !$clientDemo && !$institution) {
+        if (!$eventOrganizer && !$eoDemo && !$clientDemo && !$institution) {
             $this->command?->error('User demo tidak ditemukan. Harap jalankan UserSeeder terlebih dahulu.');
             return;
         }
 
-        // Target pemilik proyek (prioritaskan event_organizer_demo jika ada)
-        $owners = array_filter([$eventOrganizer, $clientDemo, $institution]);
+        // Target pemilik proyek (prioritaskan event_organizer_demo & eo_demo jika ada)
+        $owners = array_filter([$eventOrganizer, $eoDemo, $clientDemo, $institution]);
 
         if ($clientDemo) {
             if (empty($clientDemo->wallet_pin)) {
@@ -46,14 +47,14 @@ class PresentationDemoSeeder extends Seeder
             );
         }
 
-        if ($eventOrganizer) {
-            if (empty($eventOrganizer->wallet_pin)) {
-                $eventOrganizer->wallet_pin = \Illuminate\Support\Facades\Hash::make('123456');
-                $eventOrganizer->save();
+        foreach (array_filter([$eventOrganizer, $eoDemo]) as $eoUser) {
+            if (empty($eoUser->wallet_pin)) {
+                $eoUser->wallet_pin = \Illuminate\Support\Facades\Hash::make('123456');
+                $eoUser->save();
             }
 
             \App\Models\Subscription::updateOrCreate(
-                ['user_id' => $eventOrganizer->id, 'tier' => 'pro'],
+                ['user_id' => $eoUser->id, 'tier' => 'pro'],
                 ['price_paid' => 199999, 'auto_renew' => true, 'expires_at' => now()->addYear()]
             );
         }

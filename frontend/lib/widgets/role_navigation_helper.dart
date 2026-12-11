@@ -11,6 +11,7 @@ import 'creator_sidebar_menus.dart';
 import 'custom_bottom_nav_bar.dart';
 import 'kreavana_image.dart';
 import 'sidebar_hover_tile.dart';
+import '../features/dashboard/widgets/eo_design_tokens.dart';
 
 /// Inherited shell controller allowing nested AppBars inside [MainNavigation] or
 /// [DesktopSidebarLayout] to detect and open the outer responsive Drawer on mobile.
@@ -869,7 +870,12 @@ class RoleNavigationHelper {
         ),
       ],
     ];
-    sections.add(RoleMenuSection(items: mainItems));
+    sections.add(
+      RoleMenuSection(
+        title: EoDesignTokens.isEventOrganizer(user) ? 'MENU UTAMA' : null,
+        items: mainItems,
+      ),
+    );
 
     // Role-specific workspaces
     if (school) {
@@ -1308,7 +1314,12 @@ class RoleNavigationHelper {
       ),
     ];
 
-    sections.add(RoleMenuSection(title: 'LAINNYA', items: otherItems));
+    sections.add(
+      RoleMenuSection(
+        title: EoDesignTokens.isEventOrganizer(user) ? 'MENU LAINNYA' : 'LAINNYA',
+        items: otherItems,
+      ),
+    );
     return sections;
   }
 
@@ -1472,7 +1483,14 @@ class RoleNavigationHelper {
                                   ),
                                 ),
                               )
-                            : null,
+                            : (entry.isAiAction
+                                ? KreavanaAiBadge(
+                                    isDark: isDark,
+                                    isBlueTheme:
+                                        EoDesignTokens.isEventOrganizer(user) ||
+                                        isCompany(user),
+                                  )
+                                : null),
                         onTap: () {
                           Navigator.of(context).pop();
                           onSelectEntry(entry);
@@ -1495,6 +1513,8 @@ class RoleNavigationHelper {
                         onOpenUpgrade();
                       },
                     ),
+                    if (EoDesignTokens.isEventOrganizer(user))
+                      EoSidebarPaketProCard(user: user, isDark: isDark),
                   ],
                 ],
               ),

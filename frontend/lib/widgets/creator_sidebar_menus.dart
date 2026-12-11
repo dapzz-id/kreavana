@@ -161,7 +161,7 @@ class CreatorSidebarMenus {
         return 'LAYANAN WO';
       case 'event_organizer':
       case 'eo':
-        return 'LAYANAN EO';
+        return 'LAYANAN EVENT ORGANIZER';
       case 'community':
       case 'komunitas':
         return 'LAYANAN KOMUNITAS';

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use App\Contracts\DashboardServiceInterface;
+use App\Services\EoDashboardService;
 use App\Services\OpportunityService;
 use App\Traits\ApiResponse;
 
@@ -13,11 +14,16 @@ class DashboardController extends Controller
 
     protected DashboardServiceInterface $dashboardService;
     protected OpportunityService $opportunityService;
+    protected EoDashboardService $eoDashboardService;
 
-    public function __construct(DashboardServiceInterface $dashboardService, OpportunityService $opportunityService)
-    {
+    public function __construct(
+        DashboardServiceInterface $dashboardService,
+        OpportunityService $opportunityService,
+        ?EoDashboardService $eoDashboardService = null
+    ) {
         $this->dashboardService = $dashboardService;
         $this->opportunityService = $opportunityService;
+        $this->eoDashboardService = $eoDashboardService ?? app(EoDashboardService::class);
     }
 
     public function stats(Request $request)
@@ -56,6 +62,11 @@ class DashboardController extends Controller
         $roleType = $user ? ($request->query('role_type', $user->role->value ?? 'user')) : 'guest';
 
         $overview = $this->dashboardService->getClientDashboardOverview($userId, $roleType);
+
+        if ($user && $this->eoDashboardService->isEventOrganizer($user)) {
+            $eoSummary = $this->eoDashboardService->getSummaryForUser($user);
+            $overview['summary'] = array_merge($overview['summary'] ?? [], $eoSummary);
+        }
 
         return $this->successResponse('Ringkasan dashboard klien berhasil diambil', $overview);
     }

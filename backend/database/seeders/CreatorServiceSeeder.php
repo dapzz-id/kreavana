@@ -68,6 +68,14 @@ class CreatorServiceSeeder extends Seeder
                 ['title' => 'Animasi 2D Motion Graphics Komersial', 'category' => 'Animasi', 'price' => 4500000.00, 'duration' => '7 hari', 'thumbnail_url' => 'https://images.unsplash.com/photo-1550745165-9bc0b252726f?auto=format&fit=crop&w=1200&q=80'],
                 ['title' => 'Animasi 3D Karakter & Explainer Video', 'category' => 'Animasi', 'price' => 9000000.00, 'duration' => '14 hari', 'thumbnail_url' => 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=1200&q=80'],
             ],
+            CreatorSubRole::COMMUNITY->value => [
+                ['title' => 'Kolaborasi Komunitas & Aktivasi Event Lokal', 'category' => 'Community', 'price' => 2500000.00, 'duration' => '3 hari', 'thumbnail_url' => 'https://images.unsplash.com/photo-1528605248644-14dd04022da1?auto=format&fit=crop&w=1200&q=80'],
+                ['title' => 'Community Gathering & Creative Workshop', 'category' => 'Corporate', 'price' => 5000000.00, 'duration' => '7 hari', 'thumbnail_url' => 'https://images.unsplash.com/photo-1515187029135-18ee286d815b?auto=format&fit=crop&w=1200&q=80'],
+            ],
+            CreatorSubRole::INSTITUTION->value => [
+                ['title' => 'Tim Produksi Kreatif & Multimedia Vokasi', 'category' => 'Pendidikan', 'price' => 3000000.00, 'duration' => '7 hari', 'thumbnail_url' => 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=1200&q=80'],
+                ['title' => 'Dokumentasi Workshop & Seminar Kampus/Corporate', 'category' => 'Corporate', 'price' => 4000000.00, 'duration' => '5 hari', 'thumbnail_url' => 'https://images.unsplash.com/photo-1541339907198-e08756dedf3f?auto=format&fit=crop&w=1200&q=80'],
+            ],
             'general' => [
                 ['title' => 'Jasa Kreatif & Konten Visual Terpadu', 'category' => 'Kreatif', 'price' => 2500000.00, 'duration' => '3 hari', 'thumbnail_url' => 'https://images.unsplash.com/photo-1542038784456-1ea8e935640e?auto=format&fit=crop&w=1200&q=80'],
                 ['title' => 'Konsultasi Branding & Desain Komersial', 'category' => 'Branding', 'price' => 4500000.00, 'duration' => '7 hari', 'thumbnail_url' => 'https://images.unsplash.com/photo-1518133910546-b6c2fb7d79e3?auto=format&fit=crop&w=1200&q=80'],
