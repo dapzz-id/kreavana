@@ -167,16 +167,18 @@ class DioClient {
     _refreshCompleter = Completer<bool>();
 
     try {
+      final refreshingUserId = MultiAccountService.instance.activeUserId;
       dynamic requestData;
       final rToken = await _secureStorage.getRefreshToken();
-      if (rToken != null && rToken.isNotEmpty) {
+      final hasExplicitRefresh = rToken != null && rToken.isNotEmpty;
+      if (hasExplicitRefresh) {
         requestData = {'refresh_token': rToken};
       }
 
       final refreshDio = Dio(
         BaseOptions(
           baseUrl: baseUrl,
-          extra: const {'withCredentials': true},
+          extra: {'withCredentials': !hasExplicitRefresh},
           headers: {
             'Accept': 'application/json',
             'X-Client-Type': 'mobile',
@@ -197,6 +199,14 @@ class DioClient {
         final resData = response.data['data'];
         final accessToken = resData['access_token'];
 
+        // Abaikan jika user sudah berpindah akun saat refresh sedang berlangsung
+        if (refreshingUserId != null &&
+            MultiAccountService.instance.activeUserId != null &&
+            MultiAccountService.instance.activeUserId != refreshingUserId) {
+          _refreshCompleter!.complete(false);
+          return false;
+        }
+
         await _secureStorage.saveToken(accessToken);
 
         final newRefreshToken = resData['refresh_token'];
@@ -209,6 +219,7 @@ class DioClient {
               .syncActiveTokens(
                 accessToken: accessToken,
                 refreshToken: newRefreshToken?.toString(),
+                expectedUserId: refreshingUserId,
               )
               .catchError((_) {}),
         );

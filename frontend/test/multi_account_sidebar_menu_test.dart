@@ -272,6 +272,106 @@ void main() {
       expect(currentUserNotifier.value?.id, 'u1');
       expect(await fakeStorage.getToken(), 'token_u1');
     });
+
+    test('isolated token rotation during switch updates only target account vault and translates Unauthorized', () async {
+      final u1 = _makeUser(
+        id: 'u1',
+        name: 'Akun EO',
+        username: 'eo_demo',
+        role: 'creator',
+        subRole: 'event_organizer',
+      );
+      final u2 = _makeUser(
+        id: 'u2',
+        name: 'Akun Fotografer',
+        username: 'foto_demo',
+        role: 'creator',
+        subRole: 'photographer',
+      );
+      final uDead = _makeUser(
+        id: 'u_dead',
+        name: 'Akun Mati',
+        username: 'dead_demo',
+        role: 'user',
+      );
+
+      MultiAccountService.instance.configureForTesting(
+        secureStorage: fakeStorage,
+        isolatedSessionVerify: (accessToken, refreshToken) async {
+          if (accessToken == 'expired_access_u1' && refreshToken == 'refresh_u1') {
+            return (
+              valid: true,
+              isAuthFailure: false,
+              userData: u1.toJson(),
+              accessToken: 'rotated_access_u1',
+              refreshToken: 'rotated_refresh_u1',
+              message: null,
+            );
+          }
+          if (accessToken == 'token_u2') {
+            return (
+              valid: true,
+              isAuthFailure: false,
+              userData: u2.toJson(),
+              accessToken: 'token_u2',
+              refreshToken: 'refresh_u2',
+              message: null,
+            );
+          }
+          return (
+            valid: false,
+            isAuthFailure: true,
+            userData: null,
+            accessToken: null,
+            refreshToken: null,
+            message: 'Unauthorized',
+          );
+        },
+        skipBackgroundServices: true,
+      );
+
+      await MultiAccountService.instance.saveAuthenticatedAccount(
+        user: u1,
+        rawUserData: u1.toJson(),
+        accessToken: 'expired_access_u1',
+        refreshToken: 'refresh_u1',
+      );
+      await MultiAccountService.instance.saveAuthenticatedAccount(
+        user: u2,
+        rawUserData: u2.toJson(),
+        accessToken: 'token_u2',
+        refreshToken: 'refresh_u2',
+      );
+      currentUserNotifier.value = u2;
+
+      // Switch u2 -> u1 (triggers isolated refresh rotation)
+      final toU1 = await MultiAccountService.instance.switchAccount('u1');
+      expect(toU1.success, true);
+      expect(MultiAccountService.instance.activeUserId, 'u1');
+      expect(await fakeStorage.getToken(), 'rotated_access_u1');
+      expect(await fakeStorage.getRefreshToken(), 'rotated_refresh_u1');
+
+      // Switch back u1 -> u2: u2's vault MUST remain completely intact!
+      final backToU2 = await MultiAccountService.instance.switchAccount('u2');
+      expect(backToU2.success, true);
+      expect(MultiAccountService.instance.activeUserId, 'u2');
+      expect(await fakeStorage.getToken(), 'token_u2');
+      expect(await fakeStorage.getRefreshToken(), 'refresh_u2');
+
+      // Verify raw "Unauthorized" is translated into friendly Indonesian message
+      await MultiAccountService.instance.logoutAccount('u1', revokeOnServer: false);
+      await MultiAccountService.instance.saveAuthenticatedAccount(
+        user: uDead,
+        rawUserData: uDead.toJson(),
+        accessToken: 'dead_token',
+        refreshToken: 'dead_refresh',
+        activate: false,
+      );
+      final deadSwitch = await MultiAccountService.instance.switchAccount('u_dead');
+      expect(deadSwitch.success, false);
+      expect(deadSwitch.message, contains('Sesi akun ini telah berakhir'));
+      expect(await fakeStorage.getToken(), 'token_u2');
+    });
   });
 
   group('SidebarProfileMenu upward popup & max-2 UX', () {

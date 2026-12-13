@@ -1499,22 +1499,10 @@ class RoleNavigationHelper {
                   ],
                   if (!user.isAdmin &&
                       !user.isGuest &&
-                      !user.isInstitutionStaff) ...[
+                      !user.isInstitutionStaff &&
+                      EoDesignTokens.isEventOrganizer(user)) ...[
                     const SizedBox(height: 12),
-                    SidebarHoverTile(
-                      icon: Icons.workspace_premium_outlined,
-                      activeIcon: Icons.workspace_premium_rounded,
-                      label: 'Upgrade Plan / Paket',
-                      isSelected: false,
-                      isDark: isDark,
-                      activeColor: accentColor,
-                      onTap: () {
-                        Navigator.of(context).pop();
-                        onOpenUpgrade();
-                      },
-                    ),
-                    if (EoDesignTokens.isEventOrganizer(user))
-                      EoSidebarPaketProCard(user: user, isDark: isDark),
+                    EoSidebarPaketProCard(user: user, isDark: isDark),
                   ],
                 ],
               ),

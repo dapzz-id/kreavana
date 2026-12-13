@@ -1896,14 +1896,6 @@ class _DesktopSidebarLayoutState extends State<DesktopSidebarLayout> {
                               isCollapsed: collapsed,
                             ),
                           _buildNavRow(
-                            icon: Icons.workspace_premium_outlined,
-                            label: 'Upgrade Plan / Paket',
-                            onTap: () => UpgradePlanModal.show(context),
-                            isSelected: false,
-                            isDark: isDark,
-                            isCollapsed: collapsed,
-                          ),
-                          _buildNavRow(
                             icon: Icons.settings_outlined,
                             label: 'Pengaturan',
                             onTap: () => _pushLink('pengaturan'),
@@ -1980,14 +1972,6 @@ class _DesktopSidebarLayoutState extends State<DesktopSidebarLayout> {
                               isDark: isDark,
                               isCollapsed: collapsed,
                             ),
-                          _buildNavRow(
-                            icon: Icons.workspace_premium_outlined,
-                            label: 'Upgrade Plan / Paket',
-                            onTap: () => UpgradePlanModal.show(context),
-                            isSelected: false,
-                            isDark: isDark,
-                            isCollapsed: collapsed,
-                          ),
                           _buildNavRow(
                             icon: Icons.settings_outlined,
                             label: 'Pengaturan',

@@ -301,8 +301,8 @@ class CreatorServiceData {
     ),
     'foto_booking': CreatorServiceData(
       key: 'foto_booking',
-      title: 'Booking & Jadwal',
-      subtitle: 'Kelola jadwal pemotretan Anda',
+      title: 'Booking Sesi',
+      subtitle: 'Kelola pesanan & jadwal pemotretan masuk',
       icon: Icons.calendar_today_outlined,
       gradient: [Color(0xFF92400E), Color(0xFFB45309), Color(0xFFD97706)],
       actionLabel: 'Konfirmasi Booking',
