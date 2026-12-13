@@ -12,8 +12,6 @@ import '../../../models/user_model.dart';
 import '../../../screens/buat_kebutuhan_screen.dart';
 import '../../../screens/proyek_saya_screen.dart';
 import '../../../screens/laporan_screen.dart';
-import '../../auth/services/auth_service.dart';
-import '../../../services/user_store.dart';
 import '../widgets/eo_design_tokens.dart';
 import '../widgets/eo_dashboard_sections.dart';
 import '../widgets/eo_vendor_partner_section.dart';
@@ -8596,39 +8594,6 @@ class _DashboardScreenState extends State<DashboardScreen>
     );
   }
 
-  Future<void> _handleEoProfileDropdown(String value) async {
-    if (widget.user.isGuest && value != 'logout') {
-      AuthGuardDialog.show(context, actionName: 'mengakses menu akun');
-      return;
-    }
-    switch (value) {
-      case 'profil':
-        context.go(AppRoutes.profil);
-        break;
-      case 'paket':
-        UpgradePlanModal.show(context, user: widget.user);
-        break;
-      case 'pengaturan':
-        context.go(AppRoutes.pengaturan);
-        break;
-      case 'logout':
-        final confirmed = await showEoConfirmationDialog(
-          context,
-          title: 'Keluar Akun',
-          message: 'Apakah Anda yakin ingin keluar dari sesi Event Organizer saat ini?',
-          confirmLabel: 'Keluar',
-          isDanger: true,
-        );
-        if (!confirmed) return;
-        await AuthService.logout();
-        currentUserNotifier.value = null;
-        if (mounted) {
-          context.go(AppRoutes.login);
-        }
-        break;
-    }
-  }
-
   // ── AppBar ───────────────────────────────────────────────────────────────────
   PreferredSizeWidget _buildAppBar(bool isDark) {
     final screenWidth = MediaQuery.of(context).size.width;
@@ -8716,23 +8681,6 @@ class _DashboardScreenState extends State<DashboardScreen>
               onLogin: () => context.go(AppRoutes.login),
               onRegister: () => context.go(AppRoutes.register),
             ),
-          ] else ...[
-            SizedBox(width: isCompact ? 4 : 8),
-            if (isEo)
-              EoProfileDropdownBadge(
-                user: widget.user,
-                isDark: isDark,
-                onSelected: _handleEoProfileDropdown,
-              )
-            else
-              AppBarProfileBadge(
-                user: widget.user,
-                isDark: isDark,
-                accentColor: barAccent,
-                customSubRole:
-                    widget.user.subRole ?? (_isCreator ? 'Creator' : 'Klien'),
-                onTap: () => _navigateTo('Lihat Profil'),
-              ),
           ],
         ],
       ),

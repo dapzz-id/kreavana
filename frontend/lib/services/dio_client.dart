@@ -6,6 +6,7 @@ import 'package:kreavana/services/secure_storage_service.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'auth_session_state.dart';
 import 'encryption_service.dart';
+import 'multi_account_service.dart';
 
 class DioClient {
   static final DioClient instance = DioClient._internal();
@@ -57,9 +58,13 @@ class DioClient {
     dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) async {
-          final token = await _secureStorage.getToken();
-          if (token != null) {
-            options.headers['Authorization'] = 'Bearer $token';
+          final skipAuth = options.extra['skip_auth'] == true ||
+              _isPublicAuthCredentialEndpoint(options.path);
+          if (!skipAuth) {
+            final token = await _secureStorage.getToken();
+            if (token != null) {
+              options.headers['Authorization'] = 'Bearer $token';
+            }
           }
           final deviceId = EncryptionService().deviceId;
           if (deviceId != null) {
@@ -92,6 +97,8 @@ class DioClient {
             // If the refresh token request itself returns 401, force logout
             if (error.requestOptions.path.contains('/auth/refresh') ||
                 error.requestOptions.path.contains('/auth/login') ||
+                error.requestOptions.path.contains('/auth/social') ||
+                error.requestOptions.path.contains('/auth/mfa/verify') ||
                 error.requestOptions.path.contains('/auth/register')) {
               return handler.next(error);
             }
@@ -130,9 +137,18 @@ class DioClient {
                 return handler.next(e);
               }
             } else {
-              // Refresh failed, force logout
+              if (error.requestOptions.extra['suppress_auto_logout_on_401'] ==
+                  true) {
+                return handler.next(error);
+              }
+              // Refresh failed, force logout ONLY for active account (preserve multi-account vault)
               authSignedOutNotifier.value = true;
-              await _secureStorage.clearAll();
+              await _secureStorage.clearTokens();
+              unawaited(
+                MultiAccountService.instance
+                    .handleActiveSessionExpired()
+                    .catchError((_) {}),
+              );
               return handler.next(error);
             }
           }
@@ -188,6 +204,15 @@ class DioClient {
           await _secureStorage.saveRefreshToken(newRefreshToken);
         }
 
+        unawaited(
+          MultiAccountService.instance
+              .syncActiveTokens(
+                accessToken: accessToken,
+                refreshToken: newRefreshToken?.toString(),
+              )
+              .catchError((_) {}),
+        );
+
         _refreshCompleter!.complete(true);
         return true;
       }
@@ -201,6 +226,19 @@ class DioClient {
     }
 
     return false;
+  }
+
+  static bool _isPublicAuthCredentialEndpoint(String path) {
+    final normalized = path.toLowerCase();
+    return normalized.endsWith('/auth/login') ||
+        normalized.endsWith('/auth/user/login') ||
+        normalized.endsWith('/auth/creator/login') ||
+        normalized.endsWith('/auth/admin/login') ||
+        normalized.endsWith('/auth/social') ||
+        normalized.endsWith('/auth/mfa/verify') ||
+        normalized.endsWith('/auth/register') ||
+        normalized.endsWith('/auth/forgot-password') ||
+        normalized.endsWith('/auth/reset-password');
   }
 
   static bool _requiresBotAttestation(String path) {

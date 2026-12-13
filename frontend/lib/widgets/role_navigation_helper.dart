@@ -9,8 +9,8 @@ import '../utils/app_errors.dart';
 import 'auth_guard_dialog.dart';
 import 'creator_sidebar_menus.dart';
 import 'custom_bottom_nav_bar.dart';
-import 'kreavana_image.dart';
 import 'sidebar_hover_tile.dart';
+import 'sidebar_profile_menu.dart';
 import '../features/dashboard/widgets/eo_design_tokens.dart';
 
 /// Inherited shell controller allowing nested AppBars inside [MainNavigation] or
@@ -1520,9 +1520,9 @@ class RoleNavigationHelper {
               ),
             ),
 
-            // User profile / auth footer
+            // User profile / auth footer (ChatGPT-style upward popup + multi-account)
             Container(
-              padding: const EdgeInsets.all(12),
+              padding: user.isGuest ? const EdgeInsets.all(12) : EdgeInsets.zero,
               decoration: BoxDecoration(
                 color: isDark ? AppTheme.cardDark2 : Colors.grey.shade50,
                 border: Border(
@@ -1559,86 +1559,11 @@ class RoleNavigationHelper {
                         ),
                       ],
                     )
-                  : Row(
-                      children: [
-                        Expanded(
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(10),
-                            onTap: () {
-                              Navigator.of(context).pop();
-                              onOpenProfile();
-                            },
-                            child: Row(
-                              children: [
-                                CircleAvatar(
-                                  radius: 18,
-                                  backgroundColor:
-                                      accentColor.withValues(alpha: 0.14),
-                                  child: user.avatarUrl != null &&
-                                          user.avatarUrl!.isNotEmpty
-                                      ? ClipOval(
-                                          child: KreavanaImage(
-                                            url: user.avatarUrl,
-                                            width: 36,
-                                            height: 36,
-                                            isAvatar: true,
-                                          ),
-                                        )
-                                      : Icon(
-                                          Icons.person_rounded,
-                                          color: accentColor,
-                                          size: 20,
-                                        ),
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        user.name,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.w700,
-                                          fontSize: 13,
-                                          color: isDark
-                                              ? Colors.white
-                                              : AppTheme.textDark,
-                                        ),
-                                      ),
-                                      Text(
-                                        '@${user.username}',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          color: isDark
-                                              ? AppTheme.textMuted
-                                              : Colors.grey.shade600,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        IconButton(
-                          icon: const Icon(
-                            Icons.logout_rounded,
-                            color: AppTheme.error,
-                            size: 20,
-                          ),
-                          tooltip: 'Keluar Akun',
-                          onPressed: () {
-                            Navigator.of(context).pop();
-                            onLogout();
-                          },
-                        ),
-                      ],
+                  : SidebarProfileMenu(
+                      user: user,
+                      isDark: isDark,
+                      isCollapsed: false,
+                      closeParentDrawer: true,
                     ),
             ),
           ],

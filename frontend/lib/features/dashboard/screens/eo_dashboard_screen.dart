@@ -454,20 +454,7 @@ class _EoDashboardScreenState extends State<EoDashboardScreen> {
               btnKey: _themeBtnKey,
               accentColor: _eoPurple,
             ),
-            const SizedBox(width: 8),
           ],
-          AppBarProfileBadge(
-            user: widget.user,
-            isDark: isDark,
-            accentColor: _eoPurple,
-            customSubRole: 'Event Organizer',
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => PengaturanScreen(user: widget.user),
-              ),
-            ),
-          ),
         ],
       ),
     );

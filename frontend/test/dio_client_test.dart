@@ -12,6 +12,7 @@ class MockSecureStorage implements SecureStorageService {
   String? _refreshToken;
   String? _sessionToken;
   String? _refreshCookie;
+  String? _multiAccountTokens;
 
   @override
   Future<void> saveToken(String token) async => _accessToken = token;
@@ -50,11 +51,22 @@ class MockSecureStorage implements SecureStorageService {
   }
 
   @override
+  Future<void> saveMultiAccountTokens(String encodedJson) async =>
+      _multiAccountTokens = encodedJson;
+
+  @override
+  Future<String?> getMultiAccountTokens() async => _multiAccountTokens;
+
+  @override
+  Future<void> clearMultiAccountTokens() async => _multiAccountTokens = null;
+
+  @override
   Future<void> clearAll() async {
     _accessToken = null;
     _refreshToken = null;
     _sessionToken = null;
     _refreshCookie = null;
+    _multiAccountTokens = null;
   }
 }
 

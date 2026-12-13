@@ -6,7 +6,6 @@ import '../app/theme.dart';
 import '../models/user_model.dart';
 import '../features/auth/services/auth_service.dart';
 import '../services/profile_service.dart';
-import '../services/api_service.dart';
 import '../features/dashboard/screens/dashboard_screen.dart';
 import 'marketing_dashboard_screen.dart';
 import 'notifications_screen.dart';
@@ -40,8 +39,8 @@ import '../services/system_settings_service.dart';
 import '../widgets/feature_disabled_view.dart';
 import '../widgets/app_sweet_alert.dart';
 import '../widgets/sidebar_hover_tile.dart';
+import '../widgets/sidebar_profile_menu.dart';
 import '../services/sidebar_scroll_manager.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'not_found_screen.dart';
 import '../services/badge_service.dart';
 import '../widgets/role_navigation_helper.dart';
@@ -217,9 +216,16 @@ class _MainNavigationState extends State<MainNavigation> {
   void _onUserNotifierChanged() {
     final newUser = currentUserNotifier.value;
     if (newUser != null && mounted && newUser != _currentUser) {
+      final accountChanged = newUser.id != _currentUser.id;
       setState(() {
         _currentUser = newUser;
         _screenCache.clear();
+        if (accountChanged) {
+          _loadedScreenIndices
+            ..clear()
+            ..add(_currentIndex);
+          _activeGovRoute = null;
+        }
       });
     }
   }
@@ -254,9 +260,16 @@ class _MainNavigationState extends State<MainNavigation> {
   }
 
   void _onLogout() async {
-    await AuthService.logout();
-    currentUserNotifier.value = null;
-    if (mounted) context.go(AppRoutes.login);
+    final res = await AuthService.logout();
+    if (!mounted) return;
+    if (res.switchedToAnotherAccount && res.activeUser != null) {
+      context.go(
+        res.activeUser!.isAdmin ? AppRoutes.adminDashboard : AppRoutes.beranda,
+      );
+    } else {
+      currentUserNotifier.value = null;
+      context.go(AppRoutes.login);
+    }
   }
 
   void _showLogoutDialog() {
@@ -1718,111 +1731,10 @@ class _MainNavigationState extends State<MainNavigation> {
       );
     }
 
-    return Container(
-      padding: EdgeInsets.all(isCollapsed ? 10 : 16),
-      child: isCollapsed
-          ? Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Tooltip(
-                  message: '${_currentUser.name} (@${_currentUser.username})',
-                  child: CircleAvatar(
-                    radius: 16,
-                    backgroundColor: isDark
-                        ? const Color(0xFF2D2A3E)
-                        : Colors.grey.shade200,
-                    backgroundImage:
-                        _currentUser.avatarUrl != null &&
-                            _currentUser.avatarUrl!.isNotEmpty
-                        ? CachedNetworkImageProvider(
-                            ApiService.resolveAssetUrl(_currentUser.avatarUrl!),
-                          )
-                        : null,
-                    child:
-                        _currentUser.avatarUrl == null ||
-                            _currentUser.avatarUrl!.isEmpty
-                        ? const Icon(
-                            Icons.person,
-                            color: AppTheme.primaryPurple,
-                          )
-                        : null,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Tooltip(
-                  message: 'Keluar',
-                  child: InkWell(
-                    onTap: _showLogoutDialog,
-                    borderRadius: BorderRadius.circular(8),
-                    child: const Padding(
-                      padding: EdgeInsets.all(4),
-                      child: Icon(
-                        Icons.logout_rounded,
-                        color: Colors.redAccent,
-                        size: 18,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            )
-          : Row(
-              children: [
-                CircleAvatar(
-                  radius: 18,
-                  backgroundColor: isDark
-                      ? const Color(0xFF2D2A3E)
-                      : Colors.grey.shade200,
-                  backgroundImage:
-                      _currentUser.avatarUrl != null &&
-                          _currentUser.avatarUrl!.isNotEmpty
-                      ? CachedNetworkImageProvider(
-                          ApiService.resolveAssetUrl(_currentUser.avatarUrl!),
-                        )
-                      : const AssetImage('assets/brandlogo.png')
-                            as ImageProvider,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        _currentUser.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 13,
-                        ),
-                      ),
-                      Text(
-                        '@${_currentUser.username}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: isDark
-                              ? Colors.grey.shade400
-                              : Colors.grey.shade600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(
-                    Icons.logout_rounded,
-                    color: Colors.redAccent,
-                    size: 20,
-                  ),
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
-                  onPressed: _showLogoutDialog,
-                ),
-              ],
-            ),
+    return SidebarProfileMenu(
+      user: _currentUser,
+      isDark: isDark,
+      isCollapsed: isCollapsed,
     );
   }
 
@@ -2000,7 +1912,13 @@ class _MainNavigationState extends State<MainNavigation> {
     if (!_loadedScreenIndices.contains(index)) {
       return const SizedBox.shrink();
     }
-    return _screenCache.putIfAbsent(index, () => _buildScreenAt(index));
+    return _screenCache.putIfAbsent(
+      index,
+      () => KeyedSubtree(
+        key: ValueKey('user_${_currentUser.id ?? 'guest'}_screen_$index'),
+        child: _buildScreenAt(index),
+      ),
+    );
   }
 
   @override

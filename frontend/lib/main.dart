@@ -16,6 +16,7 @@ import 'services/user_store.dart';
 import 'services/system_settings_service.dart';
 import 'services/app_router.dart';
 import 'services/encryption_service.dart';
+import 'services/multi_account_service.dart';
 import 'services/secure_storage_service.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
@@ -125,6 +126,7 @@ void main() async {
 
   // Restore session dari local storage → set ke global user notifier
   try {
+    await MultiAccountService.instance.initialize();
     final loggedIn = await AuthService.isLoggedIn();
     if (loggedIn) {
       final user = await AuthService.getCurrentUser();

@@ -51,6 +51,29 @@ class FakeSecureStorage extends SecureStorageService {
   }
 
   @override
+  Future<void> clearTokens() async {
+    _store.remove('access_token');
+    _store.remove('refresh_token');
+    _store.remove('session_token');
+    _store.remove('refresh_cookie');
+  }
+
+  @override
+  Future<void> saveMultiAccountTokens(String encodedJson) async {
+    _store['multi_account_tokens_v1'] = encodedJson;
+  }
+
+  @override
+  Future<String?> getMultiAccountTokens() async {
+    return _store['multi_account_tokens_v1'];
+  }
+
+  @override
+  Future<void> clearMultiAccountTokens() async {
+    _store.remove('multi_account_tokens_v1');
+  }
+
+  @override
   Future<void> clearAll() async {
     _store.clear();
   }
