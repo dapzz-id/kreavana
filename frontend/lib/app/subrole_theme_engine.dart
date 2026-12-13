@@ -206,7 +206,7 @@ class SubRoleThemeEngine {
       slug: 'wedding_organizer',
       label: 'Wedding Organizer (Client)',
       icon: Icons.favorite_rounded,
-      primaryColor: Color(0xFFF43F5E), // Rose Crimson
+      primaryColor: Color(0xFF0F766E), // Botanical Sage Teal
       description:
           'Perekrutan vendor foto, video, & MUA untuk pesta pernikahan',
     ),
@@ -281,7 +281,7 @@ class SubRoleThemeEngine {
       slug: 'wedding_organizer',
       label: 'Wedding Organizer',
       icon: Icons.favorite_rounded,
-      primaryColor: Color(0xFFF43F5E), // Rose Crimson
+      primaryColor: Color(0xFF0F766E), // Botanical Sage Teal
       description: 'Penyelenggara pesta pernikahan profesional',
     ),
     'event_organizer': SubRoleThemeConfig(
@@ -316,14 +316,14 @@ class SubRoleThemeEngine {
       slug: 'videographer',
       label: 'Videografer & Cinematographer',
       icon: Icons.videocam_rounded,
-      primaryColor: Color(0xFFE11D48), // Rose Coral
+      primaryColor: Color(0xFFBE123C), // Cinema Crimson
       description: 'Produksi video komersial, cinematic reel, & video event',
     ),
     'videografer': SubRoleThemeConfig(
       slug: 'videografer',
       label: 'Videografer & Cinematographer',
       icon: Icons.video_camera_back_rounded,
-      primaryColor: Color(0xFFE11D48),
+      primaryColor: Color(0xFFBE123C), // Cinema Crimson
       description: 'Produksi video komersial, cinematic reel, & video event',
     ),
     'desainer': SubRoleThemeConfig(

@@ -7,6 +7,8 @@ use App\Contracts\DashboardServiceInterface;
 use App\Services\EoDashboardService;
 use App\Services\OpportunityService;
 use App\Services\PhotographerDashboardService;
+use App\Services\VideographerDashboardService;
+use App\Services\WoDashboardService;
 use App\Traits\ApiResponse;
 
 class DashboardController extends Controller
@@ -17,17 +19,23 @@ class DashboardController extends Controller
     protected OpportunityService $opportunityService;
     protected EoDashboardService $eoDashboardService;
     protected PhotographerDashboardService $photographerDashboardService;
+    protected VideographerDashboardService $videographerDashboardService;
+    protected WoDashboardService $woDashboardService;
 
     public function __construct(
         DashboardServiceInterface $dashboardService,
         OpportunityService $opportunityService,
         ?EoDashboardService $eoDashboardService = null,
-        ?PhotographerDashboardService $photographerDashboardService = null
+        ?PhotographerDashboardService $photographerDashboardService = null,
+        ?VideographerDashboardService $videographerDashboardService = null,
+        ?WoDashboardService $woDashboardService = null
     ) {
         $this->dashboardService = $dashboardService;
         $this->opportunityService = $opportunityService;
         $this->eoDashboardService = $eoDashboardService ?? app(EoDashboardService::class);
         $this->photographerDashboardService = $photographerDashboardService ?? app(PhotographerDashboardService::class);
+        $this->videographerDashboardService = $videographerDashboardService ?? app(VideographerDashboardService::class);
+        $this->woDashboardService = $woDashboardService ?? app(WoDashboardService::class);
     }
 
     public function stats(Request $request)
@@ -77,6 +85,18 @@ class DashboardController extends Controller
             $photoWorkspace = $this->photographerDashboardService->getWorkspaceForUser($user);
             $overview['summary'] = array_merge($overview['summary'] ?? [], $photoWorkspace['summary']);
             $overview['photographer_workspace'] = $photoWorkspace;
+        }
+
+        if ($user && $this->videographerDashboardService->isVideographer($user)) {
+            $videoWorkspace = $this->videographerDashboardService->getWorkspaceForUser($user);
+            $overview['summary'] = array_merge($overview['summary'] ?? [], $videoWorkspace['summary']);
+            $overview['videographer_workspace'] = $videoWorkspace;
+        }
+
+        if ($user && $this->woDashboardService->isWeddingOrganizer($user)) {
+            $woWorkspace = $this->woDashboardService->getWorkspaceForUser($user);
+            $overview['summary'] = array_merge($overview['summary'] ?? [], $woWorkspace['summary']);
+            $overview['wo_workspace'] = $woWorkspace;
         }
 
         return $this->successResponse('Ringkasan dashboard klien berhasil diambil', $overview);

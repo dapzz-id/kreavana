@@ -8,6 +8,8 @@ import '../features/auth/services/auth_service.dart';
 import '../services/profile_service.dart';
 import '../features/dashboard/screens/dashboard_screen.dart';
 import '../features/dashboard/widgets/photographer_design_tokens.dart';
+import '../features/dashboard/widgets/videographer_design_tokens.dart';
+import '../features/dashboard/widgets/wo_design_tokens.dart';
 import 'marketing_dashboard_screen.dart';
 import 'notifications_screen.dart';
 import 'profile_screen.dart';
@@ -314,7 +316,7 @@ class _MainNavigationState extends State<MainNavigation> {
       _currentUser,
     );
     final activeColor = isAi
-        ? ((_isCompany || _isEventOrganizer || _isPhotographer)
+        ? ((_isCompany || _isEventOrganizer || _isPhotographer || _isVideographer || _isWeddingOrganizer)
             ? defaultAccent
             : const Color(0xFF8B5CF6))
         : defaultAccent;
@@ -381,6 +383,8 @@ class _MainNavigationState extends State<MainNavigation> {
 
   bool get _isEventOrganizer => EoDesignTokens.isEventOrganizer(_currentUser);
   bool get _isPhotographer => PhotographerDesignTokens.isPhotographer(_currentUser);
+  bool get _isVideographer => VideographerDesignTokens.isVideographer(_currentUser);
+  bool get _isWeddingOrganizer => WoDesignTokens.isWeddingOrganizer(_currentUser);
 
   bool get _isCompany {
     final sub = CreatorSidebarMenus.normalizeSubRole(_currentUser.subRole);
@@ -1940,16 +1944,24 @@ class _MainNavigationState extends State<MainNavigation> {
                     ? (isDark ? EoDesignTokens.bgDark : Colors.white)
                     : (_isPhotographer
                         ? (isDark ? PhotographerDesignTokens.bgDark : Colors.white)
-                        : (isDark ? const Color(0xFF141221) : Colors.white)),
+                        : (_isVideographer
+                            ? (isDark ? VideographerDesignTokens.bgDark : Colors.white)
+                            : (_isWeddingOrganizer
+                                ? (isDark ? WoDesignTokens.bgDark : Colors.white)
+                                : (isDark ? const Color(0xFF141221) : Colors.white)))),
                 border: Border(
                   right: BorderSide(
                     color: _isEventOrganizer
                         ? EoDesignTokens.cardBorder(isDark)
                         : (_isPhotographer
                             ? PhotographerDesignTokens.cardBorder(isDark)
-                            : (isDark
-                                ? const Color(0xFF2D2A3E)
-                                : Colors.grey.shade200)),
+                            : (_isVideographer
+                                ? VideographerDesignTokens.cardBorder(isDark)
+                                : (_isWeddingOrganizer
+                                    ? WoDesignTokens.cardBorder(isDark)
+                                    : (isDark
+                                        ? const Color(0xFF2D2A3E)
+                                        : Colors.grey.shade200)))),
                     width: 1,
                   ),
                 ),
