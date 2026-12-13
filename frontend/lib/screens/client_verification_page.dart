@@ -3,8 +3,10 @@ import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:go_router/go_router.dart';
 import '../app/theme.dart';
 import '../models/user_model.dart';
+import '../services/app_router.dart';
 import '../services/verification_service.dart';
 import '../utils/app_errors.dart';
 import '../utils/image_compressor.dart';
@@ -62,26 +64,25 @@ class _ClientVerificationPageState extends State<ClientVerificationPage> {
   VerificationStatusData? _statusData;
   bool _isReapplying = false;
 
+  // Company 2-Step Verification state
+  bool _isCompanyAccount = false;
+  Map<String, dynamic>? _companyStatus;
+  final _companyNibController = TextEditingController();
+  final _companyNpwpController = TextEditingController();
+  String? _companyDocName;
+  Uint8List? _companyDocBytes;
+
   @override
   void initState() {
     super.initState();
     _currentUser = widget.user ?? currentUserNotifier.value;
-    final isCorp = _currentUser?.isCorporate == true ||
+    _isCompanyAccount = _currentUser?.isCorporate == true ||
         (_currentUser?.subRole ?? '').toLowerCase().contains('corporate') ||
         (_currentUser?.subRole ?? '').toLowerCase().contains('company') ||
         _currentUser?.username == 'corporate_demo';
-    if (isCorp) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        AppSweetAlert.info(
-          context,
-          'Akun Institusi / Corporate tidak memerlukan verifikasi KTP perorangan.',
-          title: 'Verifikasi Tidak Diperlukan',
-        );
-        if (Navigator.canPop(context)) {
-          Navigator.pop(context, true);
-        }
-      });
+    if (_isCompanyAccount) {
+      _companyNibController.text = _currentUser?.nibNumber ?? '';
+      _loadCompanyStatus();
       return;
     }
     if (_currentUser?.isGuest == true) {
@@ -258,7 +259,336 @@ class _ClientVerificationPageState extends State<ClientVerificationPage> {
     _nameController.dispose();
     _birthPlaceController.dispose();
     _addressController.dispose();
+    _companyNibController.dispose();
+    _companyNpwpController.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadCompanyStatus() async {
+    if (!mounted) return;
+    setState(() => _loadingStatus = true);
+    try {
+      final data = await VerificationService.getCompanyVerificationStatus();
+      if (mounted) {
+        setState(() {
+          _companyStatus = data;
+          final step2 = data?['step_2_company_legal'] as Map<String, dynamic>?;
+          if (step2 != null) {
+            if ((step2['nib_number']?.toString() ?? '').isNotEmpty) {
+              _companyNibController.text = step2['nib_number'].toString();
+            }
+            if ((step2['company_npwp']?.toString() ?? '').isNotEmpty) {
+              _companyNpwpController.text = step2['company_npwp'].toString();
+            }
+          }
+          _loadingStatus = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _loadingStatus = false);
+    }
+  }
+
+  Future<void> _pickCompanyDoc() async {
+    final result = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png'],
+      withData: true,
+    );
+    if (result != null && result.files.isNotEmpty) {
+      final file = result.files.first;
+      Uint8List? bytes = file.bytes;
+      if (bytes == null && file.path != null) {
+        try {
+          bytes = await XFile(file.path!).readAsBytes();
+        } catch (_) {}
+      }
+      if (bytes != null && mounted) {
+        setState(() {
+          _companyDocName = file.name;
+          _companyDocBytes = bytes;
+        });
+      }
+    }
+  }
+
+  Future<void> _submitCompanyVerification() async {
+    final nib = _companyNibController.text.trim();
+    final npwp = _companyNpwpController.text.trim();
+    if (!RegExp(r'^\d{13}$').hasMatch(nib)) {
+      AppSweetAlert.warning(context, 'NIB wajib terdiri dari tepat 13 digit angka.');
+      return;
+    }
+    if (npwp.isNotEmpty && !RegExp(r'^\d{15,16}$').hasMatch(npwp)) {
+      AppSweetAlert.warning(context, 'NPWP perusahaan harus 15–16 digit angka (tanpa tanda baca).');
+      return;
+    }
+    if (_companyDocBytes == null || _companyDocName == null) {
+      AppSweetAlert.warning(context, 'Unggah dokumen legalitas perusahaan (NIB/Akta/SK PDF atau JPG/PNG).');
+      return;
+    }
+    setState(() => _isSubmitting = true);
+    final res = await VerificationService.submitCompanyVerification(
+      nibNumber: nib,
+      companyNpwp: npwp,
+      legalDocBytes: _companyDocBytes!,
+      legalDocFilename: _companyDocName!,
+    );
+    if (!mounted) return;
+    setState(() => _isSubmitting = false);
+    if (res['status'] == true) {
+      AppSweetAlert.success(
+        context,
+        res['message']?.toString() ?? 'Pengajuan verifikasi perusahaan berhasil dikirim.',
+        title: 'Berhasil Dikirim',
+      );
+      await _loadCompanyStatus();
+    } else {
+      AppSweetAlert.error(
+        context,
+        res['message']?.toString() ?? 'Gagal mengirim verifikasi perusahaan.',
+        title: 'Pengajuan Gagal',
+      );
+    }
+  }
+
+  Widget _buildCompanyTwoStepView(bool isDark, bool isDesktop) {
+    final step1 = _companyStatus?['step_1_security_2fa'] as Map<String, dynamic>?;
+    final step2 = _companyStatus?['step_2_company_legal'] as Map<String, dynamic>?;
+    final emailOk = step1?['email_verified'] == true;
+    final twoFaOk = step1?['two_factor_enabled'] == true;
+    final step1Done = step1?['completed'] == true || (emailOk && twoFaOk);
+    final legalStatus = step2?['status']?.toString() ?? 'none';
+    final rejectionReason = step2?['rejection_reason']?.toString();
+    final fullyVerified = _companyStatus?['is_fully_verified'] == true;
+
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(isDesktop ? 32 : 16, 16, isDesktop ? 32 : 16, 40),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildBreadcrumbs(context),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: isDark ? AppTheme.cardBg : Colors.white,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(
+                    color: fullyVerified
+                        ? const Color(0xFF10B981)
+                        : (isDark ? AppTheme.inputBorder : Colors.grey.shade200),
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: AppTheme.primaryPurple.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Icon(
+                            Icons.verified_user_rounded,
+                            color: AppTheme.primaryPurple,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Verifikasi 2 Langkah Perusahaan',
+                                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                              ),
+                              Text(
+                                fullyVerified
+                                    ? 'Perusahaan Anda telah terverifikasi penuh.'
+                                    : 'Wajib menyelesaikan keamanan akun (2FA) dan verifikasi legalitas NIB.',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  color: isDark ? AppTheme.textMuted : Colors.grey.shade600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 20),
+                    // STEP 1
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: step1Done
+                            ? const Color(0xFF10B981).withValues(alpha: 0.08)
+                            : Colors.amber.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: step1Done ? const Color(0xFF10B981) : Colors.amber.shade600,
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                step1Done ? Icons.check_circle_rounded : Icons.security_rounded,
+                                color: step1Done ? const Color(0xFF059669) : Colors.amber.shade800,
+                                size: 20,
+                              ),
+                              const SizedBox(width: 8),
+                              const Expanded(
+                                child: Text(
+                                  'Langkah 1: Keamanan Akun (Email + 2FA Authenticator)',
+                                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            '• Email Terverifikasi: ${emailOk ? "Aktif" : "Belum"}\n• 2FA / Authenticator: ${twoFaOk ? "Aktif" : "Belum Aktif"}',
+                            style: const TextStyle(fontSize: 12.5, height: 1.5),
+                          ),
+                          if (!twoFaOk) ...[
+                            const SizedBox(height: 10),
+                            ElevatedButton.icon(
+                              onPressed: () => context.go(AppRoutes.pengaturan),
+                              icon: const Icon(Icons.lock_outline_rounded, size: 16),
+                              label: const Text('Aktifkan 2FA di Pengaturan Keamanan'),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppTheme.primaryPurple,
+                                foregroundColor: Colors.white,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    // STEP 2
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: isDark ? const Color(0xFF181528) : Colors.grey.shade50,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: isDark ? AppTheme.inputBorder : Colors.grey.shade300,
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                legalStatus == 'approved'
+                                    ? Icons.verified_rounded
+                                    : Icons.business_center_rounded,
+                                color: legalStatus == 'approved'
+                                    ? const Color(0xFF059669)
+                                    : AppTheme.primaryPurple,
+                                size: 20,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'Langkah 2: Legalitas Perusahaan (${legalStatus.toUpperCase()})',
+                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                                ),
+                              ),
+                            ],
+                          ),
+                          if (rejectionReason != null && rejectionReason.isNotEmpty) ...[
+                            const SizedBox(height: 8),
+                            Text(
+                              'Alasan Penolakan: $rejectionReason',
+                              style: const TextStyle(color: Colors.red, fontSize: 12.5),
+                            ),
+                          ],
+                          const SizedBox(height: 12),
+                          if (legalStatus == 'pending')
+                            const Text(
+                              'Dokumen legalitas perusahaan Anda sedang diverifikasi oleh Admin Kreavana.',
+                              style: TextStyle(fontSize: 13),
+                            )
+                          else if (legalStatus == 'approved')
+                            const Text(
+                              'Legalitas NIB & dokumen perusahaan Anda sudah disetujui Admin.',
+                              style: TextStyle(fontSize: 13, color: Color(0xFF059669)),
+                            )
+                          else ...[
+                            TextField(
+                              controller: _companyNibController,
+                              keyboardType: TextInputType.number,
+                              maxLength: 13,
+                              decoration: const InputDecoration(
+                                labelText: 'NIB (13 Digit Angka)',
+                                border: OutlineInputBorder(),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            TextField(
+                              controller: _companyNpwpController,
+                              keyboardType: TextInputType.number,
+                              maxLength: 16,
+                              decoration: const InputDecoration(
+                                labelText: 'NPWP Perusahaan 15-16 Digit (Opsional)',
+                                border: OutlineInputBorder(),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            OutlinedButton.icon(
+                              onPressed: _pickCompanyDoc,
+                              icon: const Icon(Icons.upload_file_rounded),
+                              label: Text(
+                                _companyDocName != null
+                                    ? 'Dokumen: $_companyDocName'
+                                    : 'Unggah Dokumen Legalitas (NIB/Akta PDF atau JPG/PNG)',
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            SizedBox(
+                              width: double.infinity,
+                              child: ElevatedButton(
+                                onPressed: (!twoFaOk || _isSubmitting)
+                                    ? null
+                                    : _submitCompanyVerification,
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: AppTheme.primaryPurple,
+                                  foregroundColor: Colors.white,
+                                  padding: const EdgeInsets.symmetric(vertical: 14),
+                                ),
+                                child: Text(
+                                  _isSubmitting
+                                      ? 'Mengirim...'
+                                      : (!twoFaOk
+                                          ? 'Aktifkan 2FA Terlebih Dahulu'
+                                          : 'Kirim Verifikasi Legalitas Perusahaan'),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _pickKtp() async {
@@ -443,6 +773,8 @@ class _ClientVerificationPageState extends State<ClientVerificationPage> {
     Widget body;
     if (_loadingStatus) {
       body = _buildLoadingState(isDark);
+    } else if (_isCompanyAccount) {
+      body = _buildCompanyTwoStepView(isDark, isDesktop);
     } else if (_isCreator) {
       body = _buildCreatorNoticeState(isDark, isDesktop);
     } else if (_isVerified) {

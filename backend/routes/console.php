@@ -11,3 +11,5 @@ Artisan::command('inspire', function () {
 
 Schedule::command('auth:cleanup-sessions')->daily();
 Schedule::command('storage:cleanup')->daily();
+Schedule::command('opportunities:expire-past')->daily();
+Schedule::command('reviews:auto-credit-unrated')->daily();

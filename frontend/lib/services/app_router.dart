@@ -350,11 +350,11 @@ final GoRouter appRouter = GoRouter(
           !SystemSettingsService.isAiEnabled) {
         return AppRoutes.beranda;
       }
-      final isCreator = user != null &&
-          !user.isClient &&
-          (user.role == 'creator' || user.isCreator);
+      final canCollaborate = user != null &&
+          ((!user.isClient && (user.role == 'creator' || user.isCreator)) ||
+              user.isInstitution);
       if (_matchesRoute(currentPath, AppRoutes.kolaborasi) &&
-          (!SystemSettingsService.isCollaborationEnabled || !isCreator)) {
+          (!SystemSettingsService.isCollaborationEnabled || !canCollaborate)) {
         return AppRoutes.beranda;
       }
       if (_matchesRoute(currentPath, AppRoutes.wallet) &&

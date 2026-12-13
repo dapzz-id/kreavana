@@ -160,7 +160,12 @@ Route::middleware(['auth:api', 'user.not_suspended'])->group(function () {
     Route::prefix('verification')->group(function () {
         Route::get('status', [ProfileController::class, 'getVerificationStatus']);
         Route::post('client', [ProfileController::class, 'applyClientVerification'])->middleware(['role:user', 'module:client_verification_enabled']);
+        Route::get('company/status', [\App\Http\Controllers\CompanyVerificationController::class, 'status']);
+        Route::post('company/submit', [\App\Http\Controllers\CompanyVerificationController::class, 'submit']);
     });
+
+    // Review Dispute (Banding Ulasan)
+    Route::post('reviews/{id}/dispute', [OpportunityReviewController::class, 'disputeReview']);
 
     // Public User Profile
     Route::get('users/{id}/profile', [ProfileController::class, 'getPublicProfile'])
@@ -380,6 +385,9 @@ Route::middleware(['auth:api', 'user.not_suspended'])->group(function () {
         Route::get('applications', [AdminController::class, 'getApplications']);
         Route::post('applications/{id}/approve', [AdminController::class, 'approveApplication']);
         Route::post('applications/{id}/reject', [AdminController::class, 'rejectApplication']);
+        Route::post('applications/{id}/flag-fraud', [\App\Http\Controllers\CompanyVerificationController::class, 'flagDocumentFraud']);
+        Route::post('verification/company/{userId}/review', [\App\Http\Controllers\CompanyVerificationController::class, 'adminReviewCompany']);
+        Route::post('reviews/{id}/moderate', [OpportunityReviewController::class, 'moderateReview']);
         Route::get('creator-services', [\App\Http\Controllers\AdminCreatorServiceController::class, 'index']);
         Route::post('creator-services/{id}/approve', [\App\Http\Controllers\AdminCreatorServiceController::class, 'approve']);
         Route::post('creator-services/{id}/reject', [\App\Http\Controllers\AdminCreatorServiceController::class, 'reject']);

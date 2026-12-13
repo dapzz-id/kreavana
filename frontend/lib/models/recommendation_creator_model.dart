@@ -15,6 +15,10 @@ class RecommendationCreatorModel {
   final int positiveContractReviewsCount;
   final double rating;
   final List<String> serviceCategories;
+  final int completedContractsCount;
+  final int portfolioCount;
+  final double completionRate;
+  final bool isRisingTalent;
 
   RecommendationCreatorModel({
     required this.id,
@@ -33,6 +37,10 @@ class RecommendationCreatorModel {
     this.positiveContractReviewsCount = 0,
     this.rating = 0.0,
     this.serviceCategories = const [],
+    this.completedContractsCount = 0,
+    this.portfolioCount = 0,
+    this.completionRate = 0.0,
+    this.isRisingTalent = false,
   });
 
   factory RecommendationCreatorModel.fromJson(Map<String, dynamic> json) {
@@ -73,6 +81,17 @@ class RecommendationCreatorModel {
                 .map((e) => e.toString())
                 .toList()
           : [],
+      completedContractsCount: json['completed_contracts_count'] != null
+          ? int.tryParse(json['completed_contracts_count'].toString()) ?? 0
+          : 0,
+      portfolioCount: json['portfolio_count'] != null
+          ? int.tryParse(json['portfolio_count'].toString()) ?? 0
+          : 0,
+      completionRate: json['completion_rate'] != null
+          ? double.tryParse(json['completion_rate'].toString()) ?? 0.0
+          : 0.0,
+      isRisingTalent:
+          json['is_rising_talent'] == true || json['is_rising_talent'] == 1,
     );
   }
 
@@ -92,5 +111,9 @@ class RecommendationCreatorModel {
         'review_count': reviewCount,
         'rating': rating.toStringAsFixed(1),
         'service_categories': serviceCategories,
+        'completed_contracts_count': completedContractsCount,
+        'portfolio_count': portfolioCount,
+        'completion_rate': completionRate,
+        'is_rising_talent': isRisingTalent,
       };
 }

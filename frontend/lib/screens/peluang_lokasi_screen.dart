@@ -405,17 +405,41 @@ class _PeluangLokasiScreenState extends State<PeluangLokasiScreen>
     }
   }
 
+  bool _isExpired(OpportunityModel opp) {
+    final status = opp.status.toLowerCase();
+    if (status == 'closed' || status == 'completed' || status == 'cancelled') {
+      return true;
+    }
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final rawDates = [opp.eventEndDate, opp.eventDate, opp.deadline];
+    for (final raw in rawDates) {
+      if (raw == null || raw.trim().isEmpty) continue;
+      final parsed = DateTime.tryParse(raw.trim());
+      if (parsed != null) {
+        final d = DateTime(parsed.year, parsed.month, parsed.day);
+        if (d.isBefore(today)) return true;
+      }
+    }
+    return false;
+  }
+
+  List<OpportunityModel> get _activeLocations =>
+      _locations.where((l) => !_isExpired(l)).toList();
+
   int _categoryCount(String slug) {
-    if (slug == 'all') return _locations.length;
-    return _locations.where((l) {
+    final active = _activeLocations;
+    if (slug == 'all') return active.length;
+    return active.where((l) {
       if (l.subRoleSlug == slug) return true;
       return l.requirements.any((r) => r.subRoleSlug == slug);
     }).length;
   }
 
   List<OpportunityModel> get _filtered {
-    if (_selectedCategory == 'all') return _locations;
-    return _locations.where((l) {
+    final active = _activeLocations;
+    if (_selectedCategory == 'all') return active;
+    return active.where((l) {
       if (l.subRoleSlug == _selectedCategory) return true;
       return l.requirements.any((r) => r.subRoleSlug == _selectedCategory);
     }).toList();
@@ -804,7 +828,7 @@ class _PeluangLokasiScreenState extends State<PeluangLokasiScreen>
             ),
             const SizedBox(height: 2),
             Text(
-              'Content Opportunity Map',
+              'Content Opportunity Map • Hanya Event Aktif',
               style: TextStyle(
                 fontSize: isMobile ? 11 : 12,
                 fontWeight: FontWeight.normal,

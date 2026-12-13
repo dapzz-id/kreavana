@@ -97,6 +97,29 @@ class AdminService {
     }
   }
 
+  /// Menandai dokumen pengajuan sebagai palsu/fiktif, mem-blacklist NIK/NIB, dan suspend user
+  static Future<Map<String, dynamic>> flagDocumentFraud(
+    String id,
+    String reason, {
+    bool suspendUser = true,
+  }) async {
+    try {
+      final response = await ApiService.post(
+        'admin/applications/$id/flag-fraud',
+        {
+          'reason': reason,
+          'suspend_user': suspendUser,
+        },
+      );
+      if (response['status'] == true) {
+        response['success'] = true;
+      }
+      return response;
+    } catch (e) {
+      return {'success': false, 'status': false, 'message': e.toString()};
+    }
+  }
+
   static Future<List<Map<String, dynamic>>> getSystemLogs() async {
     try {
       final response = await ApiService.get('admin/system-logs');

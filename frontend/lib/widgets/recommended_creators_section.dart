@@ -36,6 +36,7 @@ class _RecommendedCreatorsSectionState
   String? _selectedRegion;
   DateTime? _startDate;
   DateTime? _endDate;
+  bool _risingOnly = false;
 
   final List<Map<String, String>> _subRoleOptions = [
     {'slug': 'tukang_kendang', 'name': 'Tukang Kendang'},
@@ -115,6 +116,7 @@ class _RecommendedCreatorsSectionState
         endDate: _endDate != null
             ? DateFormat('yyyy-MM-dd').format(_endDate!)
             : null,
+        risingOnly: _risingOnly,
         page: _currentPage,
         perPage: 20,
         cancelToken: _cancelToken,
@@ -163,6 +165,7 @@ class _RecommendedCreatorsSectionState
       _selectedRegion = null;
       _startDate = null;
       _endDate = null;
+      _risingOnly = false;
     });
     _fetchRecommendations(isRefresh: true);
   }
@@ -213,7 +216,8 @@ class _RecommendedCreatorsSectionState
               if (_selectedSubRole != null ||
                   _selectedRegion != null ||
                   _selectedCategory != null ||
-                  _startDate != null)
+                  _startDate != null ||
+                  _risingOnly)
                 TextButton(
                   onPressed: _resetFilters,
                   child: const Text('Reset Filter'),
@@ -225,6 +229,30 @@ class _RecommendedCreatorsSectionState
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
+                // Talenta Baru (Rising Talent) Toggle
+                FilterChip(
+                  label: const Text('Talenta Baru'),
+                  avatar: Icon(
+                    Icons.auto_awesome_rounded,
+                    size: 16,
+                    color: _risingOnly ? Colors.white : const Color(0xFF059669),
+                  ),
+                  selected: _risingOnly,
+                  selectedColor: const Color(0xFF059669),
+                  checkmarkColor: Colors.white,
+                  labelStyle: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: _risingOnly
+                        ? Colors.white
+                        : (isDark ? Colors.white : Colors.black87),
+                  ),
+                  onSelected: (val) {
+                    setState(() => _risingOnly = val);
+                    _fetchRecommendations(isRefresh: true);
+                  },
+                ),
+                const SizedBox(width: 8),
                 // Sub Role Dropdown
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12),

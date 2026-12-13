@@ -32,9 +32,9 @@ class _KolaborasiScreenState extends State<KolaborasiScreen> {
 
   bool get _isCreator {
     final u = _effectiveUser;
-    return u != null &&
-        !u.isClient &&
-        (u.role == 'creator' || u.isCreator || u.isAdmin);
+    if (u == null) return false;
+    if (u.isInstitution || u.isAdmin) return true;
+    return !u.isClient && (u.role == 'creator' || u.isCreator);
   }
 
   List<Map<String, dynamic>> _collabs = [];
@@ -151,7 +151,7 @@ class _KolaborasiScreenState extends State<KolaborasiScreen> {
 
     final isDesktop = MediaQuery.of(context).size.width > 900;
 
-    if (effectiveUser == null || effectiveUser.isClient || !_isCreator) {
+    if (effectiveUser == null || !_isCreator) {
       final disabledScaffold = Scaffold(
         appBar: AppBar(
           automaticallyImplyLeading: !isDesktop && Navigator.canPop(context),
@@ -163,7 +163,7 @@ class _KolaborasiScreenState extends State<KolaborasiScreen> {
           ),
         ),
         body: FeatureDisabledView(
-          featureName: 'Kolaborasi (Khusus Kreator)',
+          featureName: 'Kolaborasi (Khusus Kreator & Institusi)',
           icon: Icons.handshake_outlined,
           onBackToHome: () {
             if (Navigator.canPop(context)) {

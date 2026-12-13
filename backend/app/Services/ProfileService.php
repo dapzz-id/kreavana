@@ -229,6 +229,14 @@ class ProfileService extends BaseService
             throw new Exception('Anda sudah memiliki pengajuan kreator yang sedang diproses.', 422);
         }
 
+        // Anti-fake document guard: block permanently blacklisted NIK or NIB
+        if (!empty($data['nik']) && \App\Services\IdentityBlacklistService::isBlacklisted('nik', (string) $data['nik'])) {
+            throw new Exception('NIK ini diblokir secara permanen karena indikasi pemalsuan dokumen sebelumnya.', 403);
+        }
+        if (!empty($data['nib_number']) && \App\Services\IdentityBlacklistService::isBlacklisted('nib', (string) $data['nib_number'])) {
+            throw new Exception('NIB ini diblokir secara permanen karena indikasi pemalsuan dokumen sebelumnya.', 403);
+        }
+
         try {
             DB::beginTransaction();
 
@@ -333,6 +341,10 @@ class ProfileService extends BaseService
         }
         if ($user->is_verified && $user->verification_type === 'client') {
             throw new Exception('Identitas KTP Anda sudah terverifikasi.', 422);
+        }
+
+        if (!empty($data['nik']) && \App\Services\IdentityBlacklistService::isBlacklisted('nik', (string) $data['nik'])) {
+            throw new Exception('NIK ini diblokir secara permanen karena indikasi pemalsuan dokumen sebelumnya.', 403);
         }
 
         try {

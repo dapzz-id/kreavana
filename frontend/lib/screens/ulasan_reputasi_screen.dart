@@ -128,6 +128,9 @@ class _UlasanReputasiScreenState extends State<UlasanReputasiScreen> {
               final reviewerRole = reviewer?['sub_role']?.toString().replaceAll('_', ' ') ?? 'Kreator';
               return {
                 'id': item['id'],
+                'source': source ?? 'opportunity',
+                'dispute_status': item['dispute_status']?.toString() ?? 'none',
+                'review_direction': item['review_direction']?.toString() ?? 'client_to_creator',
                 'name': reviewerName,
                 'role': reviewerRole,
                 'company': reviewer?['company']?.toString() ?? 'Klien Kreavana',
@@ -282,7 +285,43 @@ class _UlasanReputasiScreenState extends State<UlasanReputasiScreen> {
 
               // ── 2. Rating Breakdown Bars ──
               _buildRatingBreakdown(accentColor, isDark),
-              const SizedBox(height: 22),
+              const SizedBox(height: 14),
+              // ── Double-Blind & Anti-Manipulation Protection Banner ──
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? const Color(0xFF172554).withValues(alpha: 0.35)
+                      : const Color(0xFFEFF6FF),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: const Color(0xFF3B82F6).withValues(alpha: 0.3),
+                  ),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(
+                      Icons.verified_user_rounded,
+                      color: Color(0xFF2563EB),
+                      size: 20,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Perlindungan Ulasan Adil (Double-Blind): Ulasan hanya berasal dari kontrak selesai/terbayar, memblokir rating diri sendiri maupun sesama tim EO, dan baru tampil setelah kedua pihak memberi nilai (atau 7 hari). Jika menerima ulasan tidak adil, gunakan tombol Ajukan Banding.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          height: 1.45,
+                          color: isDark ? Colors.white70 : const Color(0xFF1E3A8A),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 18),
 
               // ── 3. Search & Filter Row ──
               _buildFilterRow(accentColor, isDark),
@@ -958,61 +997,203 @@ class _UlasanReputasiScreenState extends State<UlasanReputasiScreen> {
                   ),
                 ],
               ),
-              InkWell(
-                onTap: () => _toggleHelpful(index),
-                borderRadius: BorderRadius.circular(8),
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: isHelpful
-                        ? accentColor.withValues(alpha: 0.12)
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: isHelpful
-                          ? accentColor
-                          : (isDark
-                              ? AppTheme.inputBorder
-                              : Colors.grey.shade300),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        isHelpful
-                            ? Icons.thumb_up_rounded
-                            : Icons.thumb_up_alt_outlined,
-                        size: 13,
-                        color: isHelpful
-                            ? accentColor
-                            : (isDark
-                                ? AppTheme.textMuted
-                                : Colors.grey.shade600),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if ((r['source']?.toString() ?? 'opportunity') == 'opportunity') ...[
+                    if ((r['dispute_status']?.toString() ?? 'none') == 'pending')
+                      Container(
+                        margin: const EdgeInsets.only(right: 8),
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: Colors.amber.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: Colors.amber.shade700),
+                        ),
+                        child: Text(
+                          'Banding Diproses Admin',
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.amber.shade900,
+                          ),
+                        ),
+                      )
+                    else if ((r['dispute_status']?.toString() ?? 'none') == 'none')
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: InkWell(
+                          onTap: () => _showDisputeReviewDialog(r),
+                          borderRadius: BorderRadius.circular(8),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: Colors.orange.shade600.withValues(alpha: 0.6),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.gavel_rounded,
+                                  size: 13,
+                                  color: Colors.orange.shade700,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  'Ajukan Banding',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: Colors.orange.shade700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
                       ),
-                      const SizedBox(width: 5),
-                      Text(
-                        'Membantu ($helpfulCount)',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight:
-                              isHelpful ? FontWeight.bold : FontWeight.w500,
+                  ],
+                  InkWell(
+                    onTap: () => _toggleHelpful(index),
+                    borderRadius: BorderRadius.circular(8),
+                    child: Container(
+                      padding:
+                          const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: isHelpful
+                            ? accentColor.withValues(alpha: 0.12)
+                            : Colors.transparent,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
                           color: isHelpful
                               ? accentColor
                               : (isDark
-                                  ? AppTheme.textMuted
-                                  : Colors.grey.shade600),
+                                  ? AppTheme.inputBorder
+                                  : Colors.grey.shade300),
                         ),
                       ),
-                    ],
+                      child: Row(
+                        children: [
+                          Icon(
+                            isHelpful
+                                ? Icons.thumb_up_rounded
+                                : Icons.thumb_up_alt_outlined,
+                            size: 13,
+                            color: isHelpful
+                                ? accentColor
+                                : (isDark
+                                    ? AppTheme.textMuted
+                                    : Colors.grey.shade600),
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            'Membantu ($helpfulCount)',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight:
+                                  isHelpful ? FontWeight.bold : FontWeight.w500,
+                              color: isHelpful
+                                  ? accentColor
+                                  : (isDark
+                                      ? AppTheme.textMuted
+                                      : Colors.grey.shade600),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
-                ),
+                ],
               ),
             ],
           ),
         ],
       ),
     );
+  }
+
+  Future<void> _showDisputeReviewDialog(Map<String, dynamic> review) async {
+    final reasonCtrl = TextEditingController();
+    final evidenceCtrl = TextEditingController();
+    final reviewId = review['id']?.toString() ?? '';
+    if (reviewId.isEmpty) return;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: const Text('Ajukan Banding Ulasan'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Jelaskan alasan mengapa ulasan ini tidak sesuai fakta atau merupakan rating balasan (minimal 10 karakter):',
+              style: TextStyle(fontSize: 12.5),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: reasonCtrl,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                hintText: 'Contoh: EO terlambat hadir dan bukti chat menunjukkan pekerjaan tidak sesuai kontrak...',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: evidenceCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Link Bukti Pendukung (Opsional)',
+                hintText: 'https://...',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              final reason = reasonCtrl.text.trim();
+              if (reason.length < 10) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Alasan banding minimal 10 karakter.')),
+                );
+                return;
+              }
+              Navigator.pop(dialogCtx);
+              final res = await VerificationService.disputeReview(
+                reviewId: reviewId,
+                reason: reason,
+                evidenceUrl: evidenceCtrl.text.trim(),
+              );
+              if (!mounted) return;
+              final ok = res['status'] == true;
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    res['message']?.toString() ??
+                        (ok ? 'Banding ulasan berhasil dikirim.' : 'Gagal mengirim banding.'),
+                  ),
+                ),
+              );
+              if (ok) {
+                await _fetchRealtimeReviews();
+              }
+            },
+            child: const Text('Kirim Banding'),
+          ),
+        ],
+      ),
+    );
+    reasonCtrl.dispose();
+    evidenceCtrl.dispose();
   }
 
   // ── Empty State ────────────────────────────────────────────────────────────

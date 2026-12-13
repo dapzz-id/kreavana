@@ -6577,6 +6577,22 @@ class _DetailKebutuhanScreenState extends State<DetailKebutuhanScreen> {
                   ],
                 ),
               ),
+              if (_applications.length >= 2) ...[
+                OutlinedButton.icon(
+                  onPressed: () => _showCompareCandidatesSheet(isDark),
+                  icon: const Icon(Icons.compare_arrows_rounded, size: 16),
+                  label: const Text(
+                    'Bandingkan',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppTheme.primaryPurple,
+                    side: const BorderSide(color: AppTheme.primaryPurple),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  ),
+                ),
+                const SizedBox(width: 8),
+              ],
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
@@ -6634,6 +6650,141 @@ class _DetailKebutuhanScreenState extends State<DetailKebutuhanScreen> {
               },
             ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildSelectionStageBar(OpportunityApplicationModel app, bool isDark) {
+    final int stage = app.isApproved
+        ? 3
+        : (app.counterOfferPrice != null
+            ? 2
+            : (app.isConsideration ? 1 : 0));
+    final bool isRejected = app.isRejected;
+    const labels = ['Melamar', 'Shortlist', 'Negosiasi', 'Diterima'];
+
+    return Row(
+      children: List.generate(labels.length, (i) {
+        final active = !isRejected && i <= stage;
+        final color = isRejected
+            ? Colors.red.shade400
+            : (active
+                ? (stage == 3 ? const Color(0xFF059669) : AppTheme.primaryPurple)
+                : (isDark ? Colors.white24 : Colors.grey.shade300));
+        return Expanded(
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: color,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      labels[i],
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                        color: active
+                            ? (isDark ? Colors.white : Colors.black87)
+                            : (isDark ? Colors.white38 : Colors.grey.shade500),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (i < labels.length - 1) const SizedBox(width: 4),
+            ],
+          ),
+        );
+      }),
+    );
+  }
+
+  void _showCompareCandidatesSheet(bool isDark) {
+    final currencyFmt = NumberFormat.currency(locale: 'id_ID', symbol: 'Rp ', decimalDigits: 0);
+    final candidates = _applications.where((a) => !a.isRejected).toList();
+    final listToShow = candidates.isNotEmpty ? candidates : _applications;
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: isDark ? AppTheme.cardBg : Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Perbandingan Kandidat Event',
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close_rounded),
+                    onPressed: () => Navigator.pop(ctx),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: DataTable(
+                  headingRowHeight: 40,
+                  columns: const [
+                    DataColumn(label: Text('Kandidat', style: TextStyle(fontWeight: FontWeight.bold))),
+                    DataColumn(label: Text('Posisi', style: TextStyle(fontWeight: FontWeight.bold))),
+                    DataColumn(label: Text('Rating', style: TextStyle(fontWeight: FontWeight.bold))),
+                    DataColumn(label: Text('Proyek Selesai', style: TextStyle(fontWeight: FontWeight.bold))),
+                    DataColumn(label: Text('Penawaran', style: TextStyle(fontWeight: FontWeight.bold))),
+                    DataColumn(label: Text('Tahap Seleksi', style: TextStyle(fontWeight: FontWeight.bold))),
+                  ],
+                  rows: listToShow.take(8).map((app) {
+                    final c = app.creator;
+                    final effectiveBid = app.counterOfferPrice ?? app.bidPrice;
+                    final statusLabel = app.isApproved
+                        ? 'Diterima'
+                        : (app.isConsideration
+                            ? 'Shortlist / Nego'
+                            : (app.isRejected ? 'Ditolak' : 'Melamar'));
+                    return DataRow(cells: [
+                      DataCell(Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(c?.name ?? 'Pelamar', style: const TextStyle(fontWeight: FontWeight.w600)),
+                          if (c?.isVerified == true) ...[
+                            const SizedBox(width: 4),
+                            const Icon(Icons.verified_rounded, size: 14, color: Color(0xFF10B981)),
+                          ],
+                        ],
+                      )),
+                      DataCell(Text(app.subRoleLabel)),
+                      DataCell(Text('★ ${(c?.rating ?? 0).toStringAsFixed(1)}')),
+                      DataCell(Text('${c?.completedProjectsCount ?? 0}')),
+                      DataCell(Text(effectiveBid != null ? currencyFmt.format(effectiveBid) : '-')),
+                      DataCell(Text(statusLabel)),
+                    ]);
+                  }).toList(),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -6750,6 +6901,8 @@ class _DetailKebutuhanScreenState extends State<DetailKebutuhanScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          _buildSelectionStageBar(app, isDark),
+          const SizedBox(height: 10),
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
