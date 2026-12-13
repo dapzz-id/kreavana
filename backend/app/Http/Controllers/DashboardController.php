@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use App\Contracts\DashboardServiceInterface;
+use App\Services\EditorDashboardService;
 use App\Services\EoDashboardService;
+use App\Services\InstitutionDashboardService;
 use App\Services\OpportunityService;
 use App\Services\PhotographerDashboardService;
 use App\Services\VideographerDashboardService;
@@ -21,6 +23,8 @@ class DashboardController extends Controller
     protected PhotographerDashboardService $photographerDashboardService;
     protected VideographerDashboardService $videographerDashboardService;
     protected WoDashboardService $woDashboardService;
+    protected InstitutionDashboardService $institutionDashboardService;
+    protected EditorDashboardService $editorDashboardService;
 
     public function __construct(
         DashboardServiceInterface $dashboardService,
@@ -28,7 +32,9 @@ class DashboardController extends Controller
         ?EoDashboardService $eoDashboardService = null,
         ?PhotographerDashboardService $photographerDashboardService = null,
         ?VideographerDashboardService $videographerDashboardService = null,
-        ?WoDashboardService $woDashboardService = null
+        ?WoDashboardService $woDashboardService = null,
+        ?InstitutionDashboardService $institutionDashboardService = null,
+        ?EditorDashboardService $editorDashboardService = null
     ) {
         $this->dashboardService = $dashboardService;
         $this->opportunityService = $opportunityService;
@@ -36,6 +42,8 @@ class DashboardController extends Controller
         $this->photographerDashboardService = $photographerDashboardService ?? app(PhotographerDashboardService::class);
         $this->videographerDashboardService = $videographerDashboardService ?? app(VideographerDashboardService::class);
         $this->woDashboardService = $woDashboardService ?? app(WoDashboardService::class);
+        $this->institutionDashboardService = $institutionDashboardService ?? app(InstitutionDashboardService::class);
+        $this->editorDashboardService = $editorDashboardService ?? app(EditorDashboardService::class);
     }
 
     public function stats(Request $request)
@@ -97,6 +105,18 @@ class DashboardController extends Controller
             $woWorkspace = $this->woDashboardService->getWorkspaceForUser($user);
             $overview['summary'] = array_merge($overview['summary'] ?? [], $woWorkspace['summary']);
             $overview['wo_workspace'] = $woWorkspace;
+        }
+
+        if ($user && $this->institutionDashboardService->isInstitution($user)) {
+            $instWorkspace = $this->institutionDashboardService->getWorkspaceForUser($user);
+            $overview['summary'] = array_merge($overview['summary'] ?? [], $instWorkspace['summary']);
+            $overview['institution_workspace'] = $instWorkspace;
+        }
+
+        if ($user && $this->editorDashboardService->isEditor($user)) {
+            $editorWorkspace = $this->editorDashboardService->getWorkspaceForUser($user);
+            $overview['summary'] = array_merge($overview['summary'] ?? [], $editorWorkspace['summary']);
+            $overview['editor_workspace'] = $editorWorkspace;
         }
 
         return $this->successResponse('Ringkasan dashboard klien berhasil diambil', $overview);

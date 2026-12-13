@@ -21,6 +21,10 @@ import '../widgets/videographer_design_tokens.dart';
 import '../widgets/videographer_dashboard_sections.dart';
 import '../widgets/wo_design_tokens.dart';
 import '../widgets/wo_dashboard_sections.dart';
+import '../widgets/institution_design_tokens.dart';
+import '../widgets/institution_dashboard_sections.dart';
+import '../widgets/editor_design_tokens.dart';
+import '../widgets/editor_dashboard_sections.dart';
 import '../../../widgets/ai_recommendation_card.dart';
 import '../../../widgets/opportunity_detail_sheet.dart';
 import '../../../models/opportunity_model.dart';
@@ -117,8 +121,11 @@ class _DashboardScreenState extends State<DashboardScreen>
   Map<String, dynamic> _eoWorkspace = {};
   Map<String, dynamic> _videographerWorkspace = {};
   Map<String, dynamic> _woWorkspace = {};
+  Map<String, dynamic> _institutionWorkspace = {};
+  Map<String, dynamic> _editorWorkspace = {};
   List<OpportunityModel> _photographerOpportunities = [];
   List<OpportunityModel> _videographerOpportunities = [];
+  List<OpportunityModel> _editorOpportunities = [];
   List<Map<String, dynamic>> _vendorRecommendations = [];
   List<Map<String, dynamic>> _recommendedOpportunities = [];
   List<Map<String, dynamic>> _projectNeeds = [];
@@ -189,6 +196,7 @@ class _DashboardScreenState extends State<DashboardScreen>
   bool get _isPhotographer => PhotographerDesignTokens.isPhotographer(widget.user);
   bool get _isVideographer => VideographerDesignTokens.isVideographer(widget.user);
   bool get _isWeddingOrganizer => WoDesignTokens.isWeddingOrganizer(widget.user);
+  bool get _isEditor => EditorDesignTokens.isEditor(widget.user);
 
   SubRoleThemeConfig get _roleThemeConfig =>
       SubRoleThemeEngine.getConfig(widget.user.role, widget.user.subRole);
@@ -254,6 +262,8 @@ class _DashboardScreenState extends State<DashboardScreen>
           DashboardService.getOpportunities(subRole: 'photographer').catchError((_) => <OpportunityModel>[])
         else if (_isVideographer)
           DashboardService.getOpportunities(subRole: 'videographer').catchError((_) => <OpportunityModel>[])
+        else if (_isEditor)
+          DashboardService.getOpportunities(subRole: 'editor').catchError((_) => <OpportunityModel>[])
         else
           Future.value(<OpportunityModel>[]),
       ]);
@@ -270,6 +280,8 @@ class _DashboardScreenState extends State<DashboardScreen>
             _photographerOpportunities = subRoleOpps;
           } else if (_isVideographer) {
             _videographerOpportunities = subRoleOpps;
+          } else if (_isEditor) {
+            _editorOpportunities = subRoleOpps;
           }
           final data = res['data'] ?? {};
           if (data is Map && data['photographer_workspace'] is Map) {
@@ -290,6 +302,16 @@ class _DashboardScreenState extends State<DashboardScreen>
           if (data is Map && data['wo_workspace'] is Map) {
             _woWorkspace = Map<String, dynamic>.from(
               data['wo_workspace'] as Map,
+            );
+          }
+          if (data is Map && data['institution_workspace'] is Map) {
+            _institutionWorkspace = Map<String, dynamic>.from(
+              data['institution_workspace'] as Map,
+            );
+          }
+          if (data is Map && data['editor_workspace'] is Map) {
+            _editorWorkspace = Map<String, dynamic>.from(
+              data['editor_workspace'] as Map,
             );
           }
           final rawInstStats = data['institution_stats'];
@@ -705,7 +727,7 @@ class _DashboardScreenState extends State<DashboardScreen>
             'label': 'Kegiatan & Event',
             'value': eventsVal,
             'icon': Icons.event_outlined,
-            'color': const Color(0xFF6366F1),
+            'color': InstitutionDesignTokens.primaryAccent,
             'trend': 'Agenda resmi terdaftar',
             'breakdown': 'Total agenda, pameran, dan kegiatan institusi yang tersimpan di database.',
             'action': 'Semua Proyek',
@@ -714,7 +736,7 @@ class _DashboardScreenState extends State<DashboardScreen>
             'label': 'Program Magang',
             'value': internshipVal,
             'icon': Icons.work_outline,
-            'color': const Color(0xFF10B981),
+            'color': InstitutionDesignTokens.primaryAccent,
             'trend': 'Lamaran & kemitraan magang',
             'breakdown': 'Total pengajuan dan penempatan program magang peserta ke mitra industri.',
             'action': 'Proyek Berjalan',
@@ -723,7 +745,7 @@ class _DashboardScreenState extends State<DashboardScreen>
             'label': 'Mitra Industri',
             'value': partnersVal,
             'icon': Icons.business_outlined,
-            'color': const Color(0xFF3B82F6),
+            'color': InstitutionDesignTokens.primaryAccent,
             'trend': 'Perusahaan mitra terhubung',
             'breakdown': 'Perusahaan dan studio kreatif mitra resmi yang tersimpan di database.',
             'action': 'Cari Mitra Industri',
@@ -732,18 +754,14 @@ class _DashboardScreenState extends State<DashboardScreen>
             'label': 'Karya Peserta',
             'value': showcasesVal,
             'icon': Icons.verified_outlined,
-            'color': const Color(0xFFF59E0B),
+            'color': InstitutionDesignTokens.primaryAccent,
             'trend': 'Portofolio terkurasi',
             'breakdown': 'Karya cipta dan portofolio peserta dari database institusi.',
             'action': 'Review Karya',
           },
         ],
         quickActions: const [],
-        aiTips: [
-          'Verifikasi berkas karya peserta sebelum dipublikasikan ke etalase publik Kreavana',
-          'Hubungkan peserta magang dengan mentor industri bersertifikat di platform',
-          'Gunakan kalender agenda untuk memantau tenggat ujian kompetensi karya',
-        ],
+        aiTips: const [],
       );
     }
 
@@ -1317,70 +1335,83 @@ class _DashboardScreenState extends State<DashboardScreen>
       );
     }
 
-    // 12. EDITOR
-    if (sub == 'editor' || sub == 'video_editor') {
+    // 12. EDITOR (100% database-backed — mencakup editor, video_editor, photo_editor)
+    if (sub == 'editor' || sub == 'video_editor' || sub == 'photo_editor' || sub == 'audio_editor' || sub == 'colorist' || sub == 'retoucher') {
+      final editorSummary = (_editorWorkspace['summary'] is Map)
+          ? Map<String, dynamic>.from(_editorWorkspace['summary'] as Map)
+          : <String, dynamic>{};
+      final activeQueue =
+          (editorSummary['active_queue_count'] as num?)?.toInt() ?? 0;
+      final deadlineLabel =
+          (editorSummary['nearest_deadline_label'] ?? 'Aman').toString();
+      final completed =
+          (editorSummary['completed_projects_count'] as num?)?.toInt() ?? 0;
+      final income = (editorSummary['monthly_income'] ??
+              _overviewSummary['monthly_income'] ??
+              'Rp 0')
+          .toString();
+      final escrow =
+          (editorSummary['escrow_held_formatted'] ?? 'Rp 0').toString();
+
       return _RoleDashboardConfig(
-        badge: '✦ VIDEO & AUDIO EDITOR',
-        greeting: 'Halo, $name! ✂️',
-        subtitle: 'Pantau antrean editing video, kelola revisi klien, dan serahkan deliverable tepat waktu.',
-        primaryButtonLabel: 'Antrean Editing',
+        badge: 'POST-PRODUCTION SUITE',
+        greeting: 'Halo, $name!',
+        subtitle:
+            'Pantau antrean edit & tenggat SLA terdekat, kelola putaran revisi klien, dan kirim deliverable tepat waktu.',
+        primaryButtonLabel: 'Antrean Edit',
         primaryButtonIcon: Icons.pending_actions_outlined,
-        secondaryButtonLabel: 'Upload Draft',
-        secondaryButtonIcon: Icons.upload_file_outlined,
-        recommendationTitle: 'Peluang Editing & Post-Pro Rekomendasi',
-        recommendationNiche: 'Video Editing',
+        secondaryButtonLabel: 'Paket & Tarif Edit',
+        secondaryButtonIcon: Icons.payments_outlined,
+        recommendationTitle: 'Peluang Editing & Post-Production',
+        recommendationNiche: 'Video & Photo Editing',
         recommendationRole: 'creator',
         metrics: [
           {
-            'label': 'Antrean Edit',
-            'value': '5 Proyek',
+            'label': 'Antrean Edit Aktif',
+            'value': '$activeQueue',
             'icon': Icons.pending_actions_outlined,
-            'color': const Color(0xFF6366F1),
-            'trend': 'On progress',
-            'breakdown': 'File mentah yang sedang dalam tahap cutting & grading.',
-            'action': 'Antrean Editing',
+            'color': EditorDesignTokens.primaryAccent,
+            'trend': activeQueue > 0 ? 'Sedang diproses' : 'Antrean kosong',
+            'breakdown': 'Proyek aktif yang sedang dalam tahap cutting, retouch, atau grading.',
+            'action': 'Antrean Edit',
           },
           {
-            'label': 'Tenggat Waktu',
-            'value': '2 Hari',
+            'label': 'Tenggat SLA Terdekat',
+            'value': deadlineLabel,
             'icon': Icons.timer_outlined,
-            'color': const Color(0xFFEF4444),
+            'color': EditorDesignTokens.primaryAccent,
             'trend': 'Deliverable terdekat',
-            'breakdown': 'Sisa batas waktu untuk penyerahan draft review.',
-            'action': 'Atur Jadwal',
+            'breakdown': 'Sisa waktu untuk penyerahan draft atau final master terdekat.',
+            'action': 'Proyek Saya',
           },
           {
-            'label': 'Revisi Selesai',
-            'value': '18 Cut',
+            'label': 'Proyek Selesai',
+            'value': '$completed',
             'icon': Icons.done_all_rounded,
-            'color': const Color(0xFF10B981),
-            'trend': 'Revisi klien approved',
-            'breakdown': 'Hasil revisi video yang telah disetujui klien.',
-            'action': 'Proyek Berjalan',
+            'color': EditorDesignTokens.primaryAccent,
+            'trend': 'Disetujui klien',
+            'breakdown': 'Total proyek editing yang telah selesai dan disetujui klien.',
+            'action': 'Portofolio Edit',
           },
           {
-            'label': 'Pendapatan Editing',
-            'value': _overviewSummary['monthly_income']?.toString() ?? 'Rp 7,8 Jt',
+            'label': 'Pendapatan Bulan Ini',
+            'value': income,
             'icon': Icons.account_balance_wallet_outlined,
-            'color': const Color(0xFF3B82F6),
-            'trend': '↑ 15% bulan ini',
-            'breakdown': 'Hasil dari proyek editing dan color grading.',
-            'action': 'Grafik Performa',
+            'color': EditorDesignTokens.primaryAccent,
+            'trend': 'Escrow tertahan: $escrow',
+            'breakdown': 'Pendapatan riil bulan ini dari proyek editing beserta dana escrow.',
+            'action': 'Tarik Saldo',
           },
         ],
         quickActions: [
-          {'icon': Icons.pending_actions_outlined, 'label': 'Antrean Editing'},
-          {'icon': Icons.upload_file_outlined, 'label': 'Upload Draft'},
-          {'icon': Icons.cut_outlined, 'label': 'Paket Edit'},
+          {'icon': Icons.pending_actions_outlined, 'label': 'Antrean Edit'},
+          {'icon': Icons.payments_outlined, 'label': 'Paket & Tarif Edit'},
+          {'icon': Icons.collections_outlined, 'label': 'Portofolio Edit'},
           {'icon': Icons.search, 'label': 'Cari Klien'},
-          {'icon': Icons.payments_outlined, 'label': 'Tarik Dana'},
+          {'icon': Icons.account_balance_wallet_outlined, 'label': 'Tarik Saldo'},
           {'icon': Icons.insights_rounded, 'label': 'Grafik Performa'},
         ],
-        aiTips: [
-          'Export draft dengan resolusi 720p ringan untuk mempercepat review klien',
-          'Terapkan batas maksimal 2x revisi minor dalam deskripsi paket edit',
-          'Gunakan penamaan file rapi (v1, v2_final) saat mengirimkan deliverable',
-        ],
+        aiTips: const [],
       );
     }
 
@@ -8709,6 +8740,8 @@ class _DashboardScreenState extends State<DashboardScreen>
     final isPhoto = _isPhotographer;
     final isVideo = _isVideographer;
     final isWo = _isWeddingOrganizer;
+    final isInst = _isInstitution;
+    final isEditor = _isEditor;
     final barAccent = isEo
         ? EoDesignTokens.primaryBlue
         : (isPhoto
@@ -8717,7 +8750,11 @@ class _DashboardScreenState extends State<DashboardScreen>
                 ? VideographerDesignTokens.accentFor(isDark)
                 : (isWo
                     ? WoDesignTokens.accentFor(isDark)
-                    : AppTheme.primaryPurple)));
+                    : (isInst
+                        ? InstitutionDesignTokens.accentFor(isDark)
+                        : (isEditor
+                            ? EditorDesignTokens.accentFor(isDark)
+                            : AppTheme.primaryPurple)))));
 
     return AppBar(
       toolbarHeight: 70,
@@ -8728,8 +8765,14 @@ class _DashboardScreenState extends State<DashboardScreen>
               ? PhotographerDesignTokens.cardBg(isDark)
               : (isVideo
                   ? VideographerDesignTokens.cardBg(isDark)
-                  : (isWo ? WoDesignTokens.cardBg(isDark) : null))),
-      bottom: (isEo || isPhoto || isVideo || isWo)
+                  : (isWo
+                      ? WoDesignTokens.cardBg(isDark)
+                      : (isInst
+                          ? InstitutionDesignTokens.cardBg(isDark)
+                          : (isEditor
+                              ? EditorDesignTokens.cardBg(isDark)
+                              : null))))),
+      bottom: (isEo || isPhoto || isVideo || isWo || isInst || isEditor)
           ? PreferredSize(
               preferredSize: const Size.fromHeight(1),
               child: Divider(
@@ -8741,7 +8784,11 @@ class _DashboardScreenState extends State<DashboardScreen>
                         ? PhotographerDesignTokens.cardBorder(isDark)
                         : (isVideo
                             ? VideographerDesignTokens.cardBorder(isDark)
-                            : WoDesignTokens.cardBorder(isDark))),
+                            : (isWo
+                                ? WoDesignTokens.cardBorder(isDark)
+                                : (isInst
+                                    ? InstitutionDesignTokens.cardBorder(isDark)
+                                    : EditorDesignTokens.cardBorder(isDark))))),
               ),
             )
           : null,
@@ -9439,6 +9486,319 @@ class _DashboardScreenState extends State<DashboardScreen>
         appBar: _buildAppBar(isDark),
         body: RefreshIndicator(
           color: WoDesignTokens.primaryAccent,
+          onRefresh: _loadDashboardData,
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: EdgeInsets.fromLTRB(
+              screenWidth < 600 ? 12 : 20,
+              20,
+              screenWidth < 600 ? 12 : 20,
+              110,
+            ),
+            child: isWide
+                ? Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: mainColumn),
+                      const SizedBox(width: 20),
+                      SizedBox(width: sidebarWidth, child: rightSidebar),
+                    ],
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      mainColumn,
+                      const SizedBox(height: 20),
+                      rightSidebar,
+                    ],
+                  ),
+          ),
+        ),
+      );
+    }
+
+    if (_isInstitution) {
+      final instSummary = (_institutionWorkspace['summary'] is Map)
+          ? Map<String, dynamic>.from(_institutionWorkspace['summary'] as Map)
+          : <String, dynamic>{};
+      final programsList =
+          ((_institutionWorkspace['programs_list'] as List?) ?? const [])
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList();
+      final showcasesQueue =
+          ((_institutionWorkspace['showcases_queue'] as List?) ?? const [])
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList();
+      final eventsAgenda =
+          ((_institutionWorkspace['events_agenda'] as List?) ?? const [])
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList();
+      final academicProfile =
+          (_institutionWorkspace['academic_profile'] is Map)
+              ? Map<String, dynamic>.from(
+                  _institutionWorkspace['academic_profile'] as Map,
+                )
+              : <String, dynamic>{};
+      final sidebarWidth = screenWidth > 1400
+          ? 320.0
+          : (screenWidth > 1200 ? 300.0 : 284.0);
+
+      void handleInstAction(String actionKey) {
+        switch (actionKey) {
+          case 'Program & Magang':
+            context.go(AppRoutes.programMagang);
+            break;
+          case 'Karya Peserta':
+            context.go(AppRoutes.karyaSiswa);
+            break;
+          case 'Kegiatan & Event':
+            context.go(AppRoutes.agenda);
+            break;
+          case 'Mitra & Kolaborasi':
+            context.go(AppRoutes.mitraIndustri);
+            break;
+          case 'Dokumen & MoU':
+            context.go(AppRoutes.dokumenInstitusi);
+            break;
+          case 'Tim & Hak Akses':
+            context.go(AppRoutes.timHakAkses);
+            break;
+          case 'Dompet & Pembayaran':
+            context.go(AppRoutes.wallet);
+            break;
+          case 'Upgrade Paket':
+            UpgradePlanModal.show(context, user: widget.user);
+            break;
+          default:
+            _navigateTo(actionKey);
+        }
+      }
+
+      final mainColumn = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          RepaintBoundary(
+            child: InstitutionHeroBanner(
+              user: widget.user,
+              isDark: isDark,
+              onOpenPrograms: () => handleInstAction('Program & Magang'),
+              onOpenShowcases: () => handleInstAction('Karya Peserta'),
+            ),
+          ),
+          const SizedBox(height: 18),
+          RepaintBoundary(
+            child: InstitutionKpiRow(
+              isDark: isDark,
+              summary: instSummary,
+              onTapPrograms: () => handleInstAction('Program & Magang'),
+              onTapEvents: () => handleInstAction('Kegiatan & Event'),
+              onTapPartners: () => handleInstAction('Mitra & Kolaborasi'),
+              onTapShowcases: () => handleInstAction('Karya Peserta'),
+            ),
+          ),
+          const SizedBox(height: 18),
+          RepaintBoundary(
+            child: InstitutionAcademicHubCard(
+              isDark: isDark,
+              programsList: programsList,
+              showcasesQueue: showcasesQueue,
+              eventsAgenda: eventsAgenda,
+              onOpenPrograms: () => handleInstAction('Program & Magang'),
+              onOpenShowcases: () => handleInstAction('Karya Peserta'),
+              onOpenEvents: () => handleInstAction('Kegiatan & Event'),
+            ),
+          ),
+          const SizedBox(height: 18),
+          RepaintBoundary(
+            child: EoVendorPartnerSection(
+              user: widget.user,
+              isDark: isDark,
+              initialVendors: _vendorRecommendations,
+              onViewAll: () => handleInstAction('Mitra & Kolaborasi'),
+            ),
+          ),
+        ],
+      );
+
+      final rightSidebar = RepaintBoundary(
+        child: InstitutionRightPanel(
+          user: widget.user,
+          isDark: isDark,
+          summary: instSummary,
+          academicProfile: academicProfile,
+          onProfileUpdated: _loadDashboardData,
+          onCompleteProfile: () => ProfileCompleteness.showChecklistModal(
+            context,
+            widget.user,
+          ),
+          onViewProfile: () => context.go(
+            widget.user.isInstitutionAdmin
+                ? AppRoutes.profilInstitusi
+                : AppRoutes.profil,
+          ),
+          onTapAction: handleInstAction,
+        ),
+      );
+
+      return Scaffold(
+        backgroundColor: InstitutionDesignTokens.pageBg(isDark),
+        appBar: _buildAppBar(isDark),
+        body: RefreshIndicator(
+          color: InstitutionDesignTokens.primaryAccent,
+          onRefresh: _loadDashboardData,
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: EdgeInsets.fromLTRB(
+              screenWidth < 600 ? 12 : 20,
+              20,
+              screenWidth < 600 ? 12 : 20,
+              110,
+            ),
+            child: isWide
+                ? Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: mainColumn),
+                      const SizedBox(width: 20),
+                      SizedBox(width: sidebarWidth, child: rightSidebar),
+                    ],
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      mainColumn,
+                      const SizedBox(height: 20),
+                      rightSidebar,
+                    ],
+                  ),
+          ),
+        ),
+      );
+    }
+
+    if (_isEditor) {
+      final editorSummary = (_editorWorkspace['summary'] is Map)
+          ? Map<String, dynamic>.from(_editorWorkspace['summary'] as Map)
+          : <String, dynamic>{};
+      final editingQueue =
+          ((_editorWorkspace['editing_queue'] as List?) ?? const [])
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList();
+      final deliveredHistory =
+          ((_editorWorkspace['delivered_history'] as List?) ?? const [])
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList();
+      final studioProfile = (_editorWorkspace['studio_profile'] is Map)
+          ? Map<String, dynamic>.from(_editorWorkspace['studio_profile'] as Map)
+          : <String, dynamic>{};
+      final sidebarWidth = screenWidth > 1400
+          ? 320.0
+          : (screenWidth > 1200 ? 300.0 : 284.0);
+
+      void handleEditorAction(String actionKey) {
+        switch (actionKey) {
+          case 'Antrean Edit':
+          case 'Antrian Kerja':
+          case 'edit_antrian':
+            _openCreatorService('edit_antrian');
+            break;
+          case 'Paket & Tarif Edit':
+          case 'Daftar Harga':
+          case 'edit_harga':
+            _openCreatorService('edit_harga');
+            break;
+          case 'Portofolio Edit':
+          case 'edit_portofolio':
+            _openCreatorService('edit_portofolio');
+            break;
+          case 'Tarik Saldo':
+            context.go(AppRoutes.wallet);
+            break;
+          case 'Upgrade Paket':
+            UpgradePlanModal.show(context, user: widget.user);
+            break;
+          default:
+            _navigateTo(actionKey);
+        }
+      }
+
+      final mainColumn = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          RepaintBoundary(
+            child: EditorHeroBanner(
+              user: widget.user,
+              isDark: isDark,
+              onOpenQueue: () => handleEditorAction('edit_antrian'),
+              onOpenPricing: () => handleEditorAction('edit_harga'),
+            ),
+          ),
+          const SizedBox(height: 18),
+          RepaintBoundary(
+            child: EditorKpiRow(
+              isDark: isDark,
+              summary: editorSummary,
+              onTapQueue: () => handleEditorAction('edit_antrian'),
+              onTapProjects: () => context.go(AppRoutes.proyek),
+              onTapPortfolio: () => handleEditorAction('edit_portofolio'),
+              onTapWallet: () => context.go(AppRoutes.wallet),
+            ),
+          ),
+          const SizedBox(height: 18),
+          RepaintBoundary(
+            child: EditorQueueAndHistoryCard(
+              isDark: isDark,
+              editingQueue: editingQueue,
+              deliveredHistory: deliveredHistory,
+              onOpenProjects: () => context.go(AppRoutes.proyek),
+              onExploreOpportunities: () => context.go(AppRoutes.peluangProyek),
+            ),
+          ),
+          const SizedBox(height: 18),
+          RepaintBoundary(
+            child: EditorOpportunitiesCard(
+              isDark: isDark,
+              opportunities: _editorOpportunities,
+              onExploreAll: () => context.go(AppRoutes.peluangProyek),
+              onTapOpportunity: (opp) {
+                OpportunityDetailSheet.show(
+                  context,
+                  opportunity: opp,
+                  currentUserId: widget.user.id,
+                  isCreator: true,
+                );
+              },
+            ),
+          ),
+        ],
+      );
+
+      final rightSidebar = RepaintBoundary(
+        child: EditorRightPanel(
+          user: widget.user,
+          isDark: isDark,
+          summary: editorSummary,
+          studioProfile: studioProfile,
+          onProfileUpdated: _loadDashboardData,
+          onCompleteProfile: () => ProfileCompleteness.showChecklistModal(
+            context,
+            widget.user,
+          ),
+          onViewProfile: () => context.go(AppRoutes.profil),
+          onTapAction: handleEditorAction,
+        ),
+      );
+
+      return Scaffold(
+        backgroundColor: EditorDesignTokens.pageBg(isDark),
+        appBar: _buildAppBar(isDark),
+        body: RefreshIndicator(
+          color: EditorDesignTokens.primaryAccent,
           onRefresh: _loadDashboardData,
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),

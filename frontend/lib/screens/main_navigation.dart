@@ -10,6 +10,8 @@ import '../features/dashboard/screens/dashboard_screen.dart';
 import '../features/dashboard/widgets/photographer_design_tokens.dart';
 import '../features/dashboard/widgets/videographer_design_tokens.dart';
 import '../features/dashboard/widgets/wo_design_tokens.dart';
+import '../features/dashboard/widgets/institution_design_tokens.dart';
+import '../features/dashboard/widgets/editor_design_tokens.dart';
 import 'marketing_dashboard_screen.dart';
 import 'notifications_screen.dart';
 import 'profile_screen.dart';
@@ -316,7 +318,7 @@ class _MainNavigationState extends State<MainNavigation> {
       _currentUser,
     );
     final activeColor = isAi
-        ? ((_isCompany || _isEventOrganizer || _isPhotographer || _isVideographer || _isWeddingOrganizer)
+        ? ((_isCompany || _isEventOrganizer || _isPhotographer || _isVideographer || _isWeddingOrganizer || _isSchool || _isEditor)
             ? defaultAccent
             : const Color(0xFF8B5CF6))
         : defaultAccent;
@@ -385,6 +387,7 @@ class _MainNavigationState extends State<MainNavigation> {
   bool get _isPhotographer => PhotographerDesignTokens.isPhotographer(_currentUser);
   bool get _isVideographer => VideographerDesignTokens.isVideographer(_currentUser);
   bool get _isWeddingOrganizer => WoDesignTokens.isWeddingOrganizer(_currentUser);
+  bool get _isEditor => EditorDesignTokens.isEditor(_currentUser);
 
   bool get _isCompany {
     final sub = CreatorSidebarMenus.normalizeSubRole(_currentUser.subRole);
@@ -1948,7 +1951,11 @@ class _MainNavigationState extends State<MainNavigation> {
                             ? (isDark ? VideographerDesignTokens.bgDark : Colors.white)
                             : (_isWeddingOrganizer
                                 ? (isDark ? WoDesignTokens.bgDark : Colors.white)
-                                : (isDark ? const Color(0xFF141221) : Colors.white)))),
+                                : (_isSchool
+                                    ? (isDark ? InstitutionDesignTokens.bgDark : Colors.white)
+                                    : (_isEditor
+                                        ? (isDark ? EditorDesignTokens.bgDark : Colors.white)
+                                        : (isDark ? const Color(0xFF141221) : Colors.white)))))),
                 border: Border(
                   right: BorderSide(
                     color: _isEventOrganizer
@@ -1959,9 +1966,13 @@ class _MainNavigationState extends State<MainNavigation> {
                                 ? VideographerDesignTokens.cardBorder(isDark)
                                 : (_isWeddingOrganizer
                                     ? WoDesignTokens.cardBorder(isDark)
-                                    : (isDark
-                                        ? const Color(0xFF2D2A3E)
-                                        : Colors.grey.shade200)))),
+                                    : (_isSchool
+                                        ? InstitutionDesignTokens.cardBorder(isDark)
+                                        : (_isEditor
+                                            ? EditorDesignTokens.cardBorder(isDark)
+                                            : (isDark
+                                                ? const Color(0xFF2D2A3E)
+                                                : Colors.grey.shade200)))))),
                     width: 1,
                   ),
                 ),

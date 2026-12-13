@@ -342,10 +342,24 @@ class SubRoleThemeEngine {
     ),
     'editor': SubRoleThemeConfig(
       slug: 'editor',
-      label: 'Editor Video & Pascaproduksi',
+      label: 'Editor Video, Foto & Audio',
       icon: Icons.auto_fix_high_rounded,
-      primaryColor: Color(0xFF9333EA), // Amethyst Violet
+      primaryColor: Color(0xFF7E22CE), // Post-Production Amethyst Violet
       description: 'Penyuntingan video, color grading, & retouching foto',
+    ),
+    'video_editor': SubRoleThemeConfig(
+      slug: 'video_editor',
+      label: 'Video Editor & Colorist',
+      icon: Icons.movie_edit,
+      primaryColor: Color(0xFF7E22CE), // Post-Production Amethyst Violet
+      description: 'Penyuntingan video, color grading, & motion graphics',
+    ),
+    'photo_editor': SubRoleThemeConfig(
+      slug: 'photo_editor',
+      label: 'Photo Editor & Retoucher',
+      icon: Icons.photo_filter_rounded,
+      primaryColor: Color(0xFF7E22CE), // Post-Production Amethyst Violet
+      description: 'Retouching foto komersial, beauty, & color grading',
     ),
     'makeup_artist': SubRoleThemeConfig(
       slug: 'makeup_artist',

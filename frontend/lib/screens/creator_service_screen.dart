@@ -27,6 +27,7 @@ import '../services/app_router.dart';
 const _reviewableCreatorPackageKeys = {
   'foto_paket',
   'video_paket',
+  'edit_harga',
   'mua_paket',
   'wo_paket',
   'eo_paket',
@@ -358,34 +359,34 @@ class CreatorServiceData {
     'edit_portofolio': CreatorServiceData(
       key: 'edit_portofolio',
       title: 'Portofolio Edit',
-      subtitle: 'Hasil edit foto & video terbaik',
+      subtitle: 'Hasil edit foto, video & color grading terbaik',
       icon: Icons.collections_outlined,
-      gradient: [Color(0xFF6D28D9), Color(0xFF7C3AED), Color(0xFF8B5CF6)],
+      gradient: [Color(0xFF581C87), Color(0xFF7E22CE), Color(0xFFA855F7)],
       isGrid: true,
     ),
     'edit_antrian': CreatorServiceData(
       key: 'edit_antrian',
-      title: 'Antrian Kerja',
-      subtitle: 'Status pengerjaan proyek Anda',
+      title: 'Antrean Edit',
+      subtitle: 'Status pengerjaan & tenggat SLA proyek Anda',
       icon: Icons.list_alt_outlined,
-      gradient: [Color(0xFF6D28D9), Color(0xFF7C3AED), Color(0xFF8B5CF6)],
+      gradient: [Color(0xFF581C87), Color(0xFF7E22CE), Color(0xFFA855F7)],
       actionLabel: 'Perbarui Status',
     ),
     'edit_harga': CreatorServiceData(
       key: 'edit_harga',
-      title: 'Daftar Harga',
-      subtitle: 'Tarif editing transparan',
+      title: 'Paket & Tarif Edit',
+      subtitle: 'Tarif editing, SLA pengerjaan & jatah revisi transparan',
       icon: Icons.payments_outlined,
-      gradient: [Color(0xFF6D28D9), Color(0xFF7C3AED), Color(0xFF8B5CF6)],
+      gradient: [Color(0xFF581C87), Color(0xFF7E22CE), Color(0xFFA855F7)],
       actionLabel: 'Pilih Layanan',
     ),
     // ─── MC ────────────────────────────────────────────────────────
     'edit_spesialisasi': CreatorServiceData(
       key: 'edit_spesialisasi',
       title: 'Spesialisasi',
-      subtitle: 'Bidang keahlian editing',
+      subtitle: 'Bidang keahlian & software post-production',
       icon: Icons.tune_outlined,
-      gradient: [Color(0xFF6D28D9), Color(0xFF7C3AED), Color(0xFF8B5CF6)],
+      gradient: [Color(0xFF581C87), Color(0xFF7E22CE), Color(0xFFA855F7)],
     ),
     'mc_profil': CreatorServiceData(
       key: 'mc_profil',
@@ -7696,6 +7697,13 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet>
   bool _woIncludesDocumentation = true;
   bool _woIncludesCatering = false;
   bool _woIncludesMc = true;
+  String _editMediaType = 'Video Short-Form';
+  int _editDeliveryDays = 3;
+  int _editRevisionsCount = 2;
+  bool _editIncludesColorGrading = true;
+  bool _editIncludesSubtitles = true;
+  bool _editIncludesLicensedAudio = false;
+  bool _editIncludesProjectFile = false;
   IconData? _formIcon;
   PlatformFile? _formThumbnailFile;
   Uint8List? _formThumbnailBytes;
@@ -10986,7 +10994,17 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet>
                                                                             'includes_catering': _woIncludesCatering,
                                                                             'includes_mc_talent': _woIncludesMc,
                                                                           }
-                                                                        : null)));
+                                                                        : (widget.data.key == 'edit_harga'
+                                                                            ? <String, dynamic>{
+                                                                                'edit_media_type': _editMediaType,
+                                                                                'delivery_days': _editDeliveryDays,
+                                                                                'revisions_count': _editRevisionsCount,
+                                                                                'includes_color_grading': _editIncludesColorGrading,
+                                                                                'includes_subtitles': _editIncludesSubtitles,
+                                                                                'includes_licensed_audio': _editIncludesLicensedAudio,
+                                                                                'includes_project_file': _editIncludesProjectFile,
+                                                                              }
+                                                                            : null))));
                                                        final newItem =
                                                            CreatorServiceItem(
                                                              title: finalName,
@@ -12018,7 +12036,187 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet>
           const SizedBox(height: 14),
           _buildWoPackageSpecsSection(isDark, isNew),
         ],
+        if (widget.data.key == 'edit_harga') ...[
+          const SizedBox(height: 14),
+          _buildEditorPackageSpecsSection(isDark, isNew),
+        ],
       ],
+    );
+  }
+
+  Widget _buildEditorPackageSpecsSection(bool isDark, bool isNew) {
+    final specs = isNew
+        ? <String, dynamic>{
+            'edit_media_type': _editMediaType,
+            'delivery_days': _editDeliveryDays,
+            'revisions_count': _editRevisionsCount,
+            'includes_color_grading': _editIncludesColorGrading,
+            'includes_subtitles': _editIncludesSubtitles,
+            'includes_licensed_audio': _editIncludesLicensedAudio,
+            'includes_project_file': _editIncludesProjectFile,
+          }
+        : widget.item?.packageSpecs;
+
+    if (!isNew && (specs == null || specs.isEmpty)) {
+      return const SizedBox.shrink();
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF181422) : const Color(0xFFFAF8FC),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: _roleAccentColor.withValues(alpha: 0.25),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.auto_fix_high_rounded, size: 16, color: _roleAccentColor),
+              const SizedBox(width: 6),
+              Text(
+                'Spesifikasi Paket Editing',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w800,
+                  color: isDark ? Colors.white : AppTheme.textDark,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (isNew) ...[
+            Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              children: [
+                DropdownButton<String>(
+                  value: _editMediaType,
+                  underline: const SizedBox.shrink(),
+                  items: const [
+                    'Video Short-Form',
+                    'Video Long-Form',
+                    'Foto Retouch & Color',
+                    'Audio / Podcast',
+                  ]
+                      .map(
+                        (m) => DropdownMenuItem(
+                          value: m,
+                          child: Text(m, style: const TextStyle(fontSize: 12)),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) setState(() => _editMediaType = v);
+                  },
+                ),
+                DropdownButton<int>(
+                  value: _editDeliveryDays,
+                  underline: const SizedBox.shrink(),
+                  items: const [1, 2, 3, 5, 7]
+                      .map(
+                        (d) => DropdownMenuItem(
+                          value: d,
+                          child: Text(
+                            'SLA: H+$d',
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) setState(() => _editDeliveryDays = v);
+                  },
+                ),
+                DropdownButton<int>(
+                  value: _editRevisionsCount,
+                  underline: const SizedBox.shrink(),
+                  items: const [1, 2, 3, 5]
+                      .map(
+                        (r) => DropdownMenuItem(
+                          value: r,
+                          child: Text(
+                            '${r}x revisi',
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) setState(() => _editRevisionsCount = v);
+                  },
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                FilterChip(
+                  label: const Text('Color Grading Pro', style: TextStyle(fontSize: 11.5)),
+                  selected: _editIncludesColorGrading,
+                  onSelected: (v) => setState(() => _editIncludesColorGrading = v),
+                ),
+                FilterChip(
+                  label: const Text('Subtitle & Motion Text', style: TextStyle(fontSize: 11.5)),
+                  selected: _editIncludesSubtitles,
+                  onSelected: (v) => setState(() => _editIncludesSubtitles = v),
+                ),
+                FilterChip(
+                  label: const Text('Licensed Music & SFX', style: TextStyle(fontSize: 11.5)),
+                  selected: _editIncludesLicensedAudio,
+                  onSelected: (v) => setState(() => _editIncludesLicensedAudio = v),
+                ),
+                FilterChip(
+                  label: const Text('Include Project File', style: TextStyle(fontSize: 11.5)),
+                  selected: _editIncludesProjectFile,
+                  onSelected: (v) => setState(() => _editIncludesProjectFile = v),
+                ),
+              ],
+            ),
+          ] else ...[
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                if (specs!['edit_media_type'] != null)
+                  Chip(
+                    label: Text(
+                      specs['edit_media_type'].toString(),
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                  ),
+                if (specs['delivery_days'] != null)
+                  Chip(
+                    label: Text(
+                      'SLA H+${specs['delivery_days']}',
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                  ),
+                if (specs['revisions_count'] != null)
+                  Chip(
+                    label: Text(
+                      '${specs['revisions_count']}x revisi',
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                  ),
+                if (specs['includes_color_grading'] == true)
+                  const Chip(label: Text('Color Grading Pro', style: TextStyle(fontSize: 11))),
+                if (specs['includes_subtitles'] == true)
+                  const Chip(label: Text('Subtitle & Motion', style: TextStyle(fontSize: 11))),
+                if (specs['includes_licensed_audio'] == true)
+                  const Chip(label: Text('Licensed Music & SFX', style: TextStyle(fontSize: 11))),
+                if (specs['includes_project_file'] == true)
+                  const Chip(label: Text('Include Project File', style: TextStyle(fontSize: 11))),
+              ],
+            ),
+          ],
+        ],
+      ),
     );
   }
 
