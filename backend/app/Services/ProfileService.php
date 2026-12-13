@@ -35,11 +35,34 @@ class ProfileService extends BaseService
     public function getProfileData(string $userId): array
     {
         $user = $this->userRepo->find($userId);
+        $user->ensureReferralCode();
+        if ($user->isOrganizationAccount()) {
+            $user->ensureInstitutionCode();
+        }
         $application = $this->creatorAppRepo->findLatestByUserId($userId);
 
         $userData = $user->toArray();
         if ($application) {
             $userData['application'] = $application;
+        }
+
+        if ($user->affiliated_institution_id) {
+            $inst = \App\Models\User::select(['id', 'name', 'username', 'avatar_url', 'institution_code'])
+                ->find($user->affiliated_institution_id);
+            if ($inst) {
+                $userData['affiliated_institution'] = [
+                    'id' => $inst->id,
+                    'name' => $inst->name,
+                    'username' => $inst->username,
+                    'avatar_url' => $inst->avatar_url,
+                    'institution_code' => $inst->institution_code,
+                ];
+            }
+        }
+
+        if ($user->isOrganizationAccount()) {
+            $userData['institution_rating_summary'] = app(\App\Services\AffiliationRatingService::class)
+                ->getReputationSummary($user, 5);
         }
 
         $userData['followers_count'] = $this->followRepo->getFollowersCount($userId);
@@ -472,6 +495,29 @@ class ProfileService extends BaseService
             'following_count' => $this->followRepo->getFollowingCount($userId),
             'is_following' => $authUser ? $this->followRepo->isFollowing($authUser->id, $userId) : false,
         ];
+
+        if ($user->affiliated_institution_id) {
+            $affInst = \App\Models\User::select(['id', 'name', 'username', 'avatar_url', 'institution_code'])
+                ->find($user->affiliated_institution_id);
+            if ($affInst) {
+                $data['affiliated_institution'] = [
+                    'id' => $affInst->id,
+                    'name' => $affInst->name,
+                    'username' => $affInst->username,
+                    'avatar_url' => $affInst->avatar_url,
+                    'institution_code' => $affInst->institution_code,
+                ];
+            }
+        }
+
+        if ($user->isOrganizationAccount()) {
+            $data['is_organization'] = true;
+            $data['is_government'] = $user->isGovernment();
+            $data['is_corporate'] = $user->isCorporate();
+            $data['institution_code'] = $user->ensureInstitutionCode();
+            $data['institution_rating_summary'] = app(\App\Services\AffiliationRatingService::class)
+                ->getReputationSummary($user, 10);
+        }
 
         $subRoleLower = strtolower((string) ($data['sub_role'] ?? ''));
         $roleLower = strtolower((string) $roleVal);

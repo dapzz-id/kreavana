@@ -50,6 +50,10 @@ Route::prefix('creators')->group(function () {
     Route::get('{id}/reviews/summary', [OpportunityReviewController::class, 'getCreatorReviewSummary']);
 });
 
+// Public institution & agency (instansi) accumulated reputation & top members
+Route::get('institutions/{id}/reputation', [\App\Http\Controllers\InstitutionReputationController::class, 'show'])
+    ->withoutMiddleware(\App\Http\Middleware\ValidateJti::class);
+
 // Roles endpoints
 Route::get('roles/creator/sub-roles', [RoleController::class, 'getCreatorSubRoles']);
 
@@ -74,6 +78,7 @@ Route::prefix('payment-providers')->group(function () {
 // Auth (Public)
 Route::prefix('auth')->withoutMiddleware(\App\Http\Middleware\ValidateJti::class)->group(function () {
     Route::post('register', [AuthController::class, 'register'])->middleware(['throttle:auth-register', 'module:user_registration_enabled', 'turnstile:register']);
+    Route::get('institution-code/lookup', [\App\Http\Controllers\InstitutionReputationController::class, 'lookupCode'])->middleware('throttle:30,1');
     Route::post('login', [AuthController::class, 'login'])->middleware(['throttle:auth-login', 'turnstile:login']);
     Route::post('refresh', [AuthController::class, 'refresh'])->middleware('throttle:auth-refresh');
     Route::post('user/login', [AuthController::class, 'userLogin'])->middleware(['throttle:auth-login', 'turnstile:login']);
@@ -418,6 +423,7 @@ Route::middleware(['auth:api', 'user.not_suspended'])->group(function () {
     // Admin
     Route::prefix('admin')->middleware('role:admin')->group(function () {
         Route::get('stats/summary', [AdminController::class, 'getDashboardSummary']);
+        Route::get('referrals', [AdminController::class, 'getReferrals']);
         Route::get('applications', [AdminController::class, 'getApplications']);
         Route::post('applications/{id}/approve', [AdminController::class, 'approveApplication']);
         Route::post('applications/{id}/reject', [AdminController::class, 'rejectApplication']);

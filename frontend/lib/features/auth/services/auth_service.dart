@@ -21,17 +21,36 @@ class AuthService {
     required String username,
     required String email,
     required String password,
+    String? referralCode,
+    String? institutionCode,
     String? turnstileToken,
   }) async {
+    final normalizedReferral = referralCode?.trim().toUpperCase();
+    final normalizedInstitution = institutionCode?.trim().toUpperCase();
     final result = await ApiService.post('auth/register', {
       'name': name,
       'username': username,
       'email': email,
       'password': password,
+      if (normalizedReferral != null && normalizedReferral.isNotEmpty)
+        'referral_code': normalizedReferral,
+      if (normalizedInstitution != null && normalizedInstitution.isNotEmpty)
+        'institution_code': normalizedInstitution,
       if (turnstileToken != null && turnstileToken.trim().isNotEmpty)
         'cf_turnstile_token': turnstileToken.trim(),
     });
     return result;
+  }
+
+  /// Cek nama publik instansi/institusi berdasarkan kode (opsional saat register)
+  static Future<Map<String, dynamic>> lookupInstitutionCode(String code) async {
+    final normalized = code.trim().toUpperCase();
+    if (normalized.isEmpty) {
+      return {'status': false, 'message': 'Kode instansi/institusi kosong.'};
+    }
+    return await ApiService.get(
+      'auth/institution-code/lookup?code=${Uri.encodeQueryComponent(normalized)}',
+    );
   }
 
   /// Login dan simpan session (mendukung mode multi-account max 2 akun)

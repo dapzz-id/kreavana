@@ -31,7 +31,13 @@ class _RegisterScreenState extends State<RegisterScreen>
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
+  final _referralCodeController = TextEditingController();
+  final _institutionCodeController = TextEditingController();
   final _turnstileController = TurnstileController();
+
+  String? _verifiedInstitutionName;
+  bool _isCheckingInstitutionCode = false;
+  String? _institutionLookupError;
 
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
@@ -69,6 +75,8 @@ class _RegisterScreenState extends State<RegisterScreen>
     _emailController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
+    _referralCodeController.dispose();
+    _institutionCodeController.dispose();
     _turnstileController.dispose();
     super.dispose();
   }
@@ -100,6 +108,8 @@ class _RegisterScreenState extends State<RegisterScreen>
         username: _usernameController.text.trim(),
         email: _emailController.text.trim(),
         password: _passwordController.text.trim(),
+        referralCode: _referralCodeController.text.trim(),
+        institutionCode: _institutionCodeController.text.trim(),
         turnstileToken: _turnstileController.token,
       );
 
@@ -786,6 +796,69 @@ class _RegisterScreenState extends State<RegisterScreen>
           ],
           const SizedBox(height: 12),
 
+          // Row 4: Kode Referral & Kode Instansi/Institusi (Opsional)
+          if (isDesktop)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: _buildTextField(
+                    title: 'Kode Referral (Opsional)',
+                    controller: _referralCodeController,
+                    hint: 'Contoh: KRV-XXXXXXX',
+                    icon: Icons.card_giftcard_outlined,
+                    titleColor: titleColor,
+                    subtitleColor: subtitleColor,
+                    fieldBorderColor: fieldBorderColor,
+                    fieldFillColor: fieldFillColor,
+                    validator: (v) {
+                      if (v == null || v.trim().isEmpty) return null;
+                      if (!RegExp(r'^[A-Za-z0-9\-_]{3,24}$').hasMatch(v.trim())) {
+                        return 'Format kode tidak valid';
+                      }
+                      return null;
+                    },
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: _buildInstitutionCodeField(
+                    titleColor: titleColor,
+                    subtitleColor: subtitleColor,
+                    fieldBorderColor: fieldBorderColor,
+                    fieldFillColor: fieldFillColor,
+                  ),
+                ),
+              ],
+            )
+          else ...[
+            _buildTextField(
+              title: 'Kode Referral (Opsional)',
+              controller: _referralCodeController,
+              hint: 'Contoh: KRV-XXXXXXX',
+              icon: Icons.card_giftcard_outlined,
+              titleColor: titleColor,
+              subtitleColor: subtitleColor,
+              fieldBorderColor: fieldBorderColor,
+              fieldFillColor: fieldFillColor,
+              validator: (v) {
+                if (v == null || v.trim().isEmpty) return null;
+                if (!RegExp(r'^[A-Za-z0-9\-_]{3,24}$').hasMatch(v.trim())) {
+                  return 'Format kode tidak valid';
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: 12),
+            _buildInstitutionCodeField(
+              titleColor: titleColor,
+              subtitleColor: subtitleColor,
+              fieldBorderColor: fieldBorderColor,
+              fieldFillColor: fieldFillColor,
+            ),
+          ],
+          const SizedBox(height: 12),
+
           // Terms Checkbox
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
@@ -926,6 +999,175 @@ class _RegisterScreenState extends State<RegisterScreen>
           ),
         ],
       ),
+    );
+  }
+
+  Future<void> _lookupInstitutionCode() async {
+    final code = _institutionCodeController.text.trim();
+    if (code.isEmpty) {
+      setState(() {
+        _verifiedInstitutionName = null;
+        _institutionLookupError = null;
+      });
+      return;
+    }
+    if (!RegExp(r'^[A-Za-z0-9\-_]{3,24}$').hasMatch(code)) {
+      setState(() {
+        _verifiedInstitutionName = null;
+        _institutionLookupError = 'Format kode instansi/institusi tidak valid.';
+      });
+      return;
+    }
+
+    setState(() {
+      _isCheckingInstitutionCode = true;
+      _verifiedInstitutionName = null;
+      _institutionLookupError = null;
+    });
+
+    final res = await AuthService.lookupInstitutionCode(code);
+    if (!mounted) return;
+    setState(() {
+      _isCheckingInstitutionCode = false;
+      if (res['status'] == true && res['data'] is Map) {
+        _verifiedInstitutionName = res['data']['name']?.toString();
+        _institutionLookupError = null;
+      } else {
+        _verifiedInstitutionName = null;
+        _institutionLookupError =
+            res['message']?.toString() ?? 'Kode instansi/institusi tidak ditemukan.';
+      }
+    });
+  }
+
+  Widget _buildInstitutionCodeField({
+    required Color titleColor,
+    required Color subtitleColor,
+    required Color fieldBorderColor,
+    required Color fieldFillColor,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Kode Instansi / Institusi (Opsional)',
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: titleColor,
+          ),
+        ),
+        const SizedBox(height: 6),
+        TextFormField(
+          controller: _institutionCodeController,
+          textInputAction: TextInputAction.next,
+          style: TextStyle(fontSize: 13, color: titleColor),
+          onChanged: (_) {
+            if (_verifiedInstitutionName != null || _institutionLookupError != null) {
+              setState(() {
+                _verifiedInstitutionName = null;
+                _institutionLookupError = null;
+              });
+            }
+          },
+          decoration: InputDecoration(
+            hintText: 'Contoh: INST-XXXXXXX',
+            hintStyle: TextStyle(fontSize: 12, color: subtitleColor),
+            prefixIcon: Icon(
+              Icons.account_balance_outlined,
+              size: 17,
+              color: subtitleColor,
+            ),
+            suffixIcon: _isCheckingInstitutionCode
+                ? const Padding(
+                    padding: EdgeInsets.all(11),
+                    child: SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  )
+                : TextButton(
+                    onPressed: _lookupInstitutionCode,
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: const Text(
+                      'Cek',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF2563EB),
+                      ),
+                    ),
+                  ),
+            filled: true,
+            fillColor: fieldFillColor,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 11,
+            ),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: BorderSide(color: fieldBorderColor),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: BorderSide(color: fieldBorderColor),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: const BorderSide(
+                color: Color(0xFF2563EB),
+                width: 1.5,
+              ),
+            ),
+          ),
+          validator: (v) {
+            if (v == null || v.trim().isEmpty) return null;
+            if (!RegExp(r'^[A-Za-z0-9\-_]{3,24}$').hasMatch(v.trim())) {
+              return 'Format kode tidak valid';
+            }
+            return null;
+          },
+        ),
+        if (_verifiedInstitutionName != null) ...[
+          const SizedBox(height: 5),
+          Row(
+            children: [
+              const Icon(
+                Icons.verified_rounded,
+                size: 14,
+                color: Color(0xFF10B981),
+              ),
+              const SizedBox(width: 5),
+              Expanded(
+                child: Text(
+                  'Terhubung ke: $_verifiedInstitutionName',
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF059669),
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+        ] else if (_institutionLookupError != null) ...[
+          const SizedBox(height: 5),
+          Text(
+            _institutionLookupError!,
+            style: const TextStyle(
+              fontSize: 11.5,
+              color: Color(0xFFEF4444),
+            ),
+          ),
+        ],
+      ],
     );
   }
 
