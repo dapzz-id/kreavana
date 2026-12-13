@@ -355,9 +355,10 @@ jobs:
           mkdir -p "$TEMP_DIR"
           KEY_FILE=$(mktemp "$TEMP_DIR/kreavana_dev_ci.XXXXXX")
           KNOWN_HOSTS_FILE=$(mktemp "$TEMP_DIR/known_hosts.XXXXXX")
+          ARCHIVE_FILE="$TEMP_DIR/kreavana_web_${GITHUB_RUN_ID:-local}_${GITHUB_RUN_ATTEMPT:-1}.tar.gz"
 
           cleanup_local_ssh() {
-            rm -f "$KEY_FILE" "$KNOWN_HOSTS_FILE" || true
+            rm -f "$KEY_FILE" "$KNOWN_HOSTS_FILE" "$ARCHIVE_FILE" || true
             [ -n "${SSH_AGENT_PID:-}" ] && ssh-agent -k >/dev/null 2>&1 || true
           }
           trap cleanup_local_ssh EXIT
@@ -399,24 +400,63 @@ jobs:
             -o PasswordAuthentication=no
             -o StrictHostKeyChecking=yes
             -o "UserKnownHostsFile=$KNOWN_HOSTS_FILE"
+            -o ConnectTimeout=30
+            -o ServerAliveInterval=15
+            -o ServerAliveCountMax=6
+            -o TCPKeepAlive=yes
           )
 
           echo "============================================================"
-          echo "UPLOAD & UPDATE FLUTTER WEB"
+          echo "PACKAGING & UPLOADING FLUTTER WEB (COMPRESSED ARCHIVE)"
           echo "============================================================"
 
-          ssh "${SSH_OPTS[@]}" -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" \
-            "rm -rf /var/www/kreavana-dev-build && mkdir -p /var/www/kreavana-dev-build"
+          tar -czf "$ARCHIVE_FILE" -C frontend/build/web .
+          ARCHIVE_SIZE=$(du -h "$ARCHIVE_FILE" | cut -f1)
+          ARCHIVE_SHA256=$(sha256sum "$ARCHIVE_FILE" | awk '{print $1}')
+          REMOTE_ARCHIVE="/tmp/kreavana_web_${GITHUB_RUN_ID:-local}_${GITHUB_RUN_ATTEMPT:-1}.tar.gz"
+          echo "Archive created: $ARCHIVE_SIZE (sha256: $ARCHIVE_SHA256)"
 
-          scp "${SSH_OPTS[@]}" -P "$VPS_PORT" -r frontend/build/web/. \
-            "$VPS_USER@$VPS_HOST:/var/www/kreavana-dev-build/"
+          UPLOAD_OK=0
+          for ATTEMPT in 1 2 3; do
+            echo "Upload attempt $ATTEMPT/3..."
+            if scp "${SSH_OPTS[@]}" -P "$VPS_PORT" "$ARCHIVE_FILE" "$VPS_USER@$VPS_HOST:$REMOTE_ARCHIVE"; then
+              UPLOAD_OK=1
+              break
+            fi
+            echo "WARNING: SCP upload failed on attempt $ATTEMPT/3 (exit $?). Retrying in $((ATTEMPT * 5))s..."
+            sleep $((ATTEMPT * 5))
+          done
 
-          ssh "${SSH_OPTS[@]}" -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" \
-            "rm -rf /var/www/kreavana-dev/frontend/build/web && \
-             mkdir -p /var/www/kreavana-dev/frontend/build/web && \
-             cp -a /var/www/kreavana-dev-build/. /var/www/kreavana-dev/frontend/build/web/ && \
-             test -f /var/www/kreavana-dev/frontend/build/web/index.html && \
-             echo 'Kreavana DEV Web update OK'"
+          if [ "$UPLOAD_OK" -ne 1 ]; then
+            echo "ERROR: Gagal mengunggah arsip Flutter Web setelah 3 percobaan."
+            exit 1
+          fi
+
+          DEPLOY_OK=0
+          for ATTEMPT in 1 2 3; do
+            echo "Extract & swap attempt $ATTEMPT/3..."
+            if ssh "${SSH_OPTS[@]}" -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" \
+              "set -euo pipefail; \
+               echo '${ARCHIVE_SHA256}  ${REMOTE_ARCHIVE}' | sha256sum -c -; \
+               rm -rf /var/www/kreavana-dev-build && mkdir -p /var/www/kreavana-dev-build; \
+               tar -xzf '${REMOTE_ARCHIVE}' -C /var/www/kreavana-dev-build; \
+               rm -f '${REMOTE_ARCHIVE}'; \
+               rm -rf /var/www/kreavana-dev/frontend/build/web && \
+               mkdir -p /var/www/kreavana-dev/frontend/build/web && \
+               cp -a /var/www/kreavana-dev-build/. /var/www/kreavana-dev/frontend/build/web/ && \
+               test -f /var/www/kreavana-dev/frontend/build/web/index.html && \
+               echo 'Kreavana DEV Web update OK'"; then
+              DEPLOY_OK=1
+              break
+            fi
+            echo "WARNING: Remote extract/swap failed on attempt $ATTEMPT/3. Retrying in $((ATTEMPT * 5))s..."
+            sleep $((ATTEMPT * 5))
+          done
+
+          if [ "$DEPLOY_OK" -ne 1 ]; then
+            echo "ERROR: Gagal mengekstrak & menerapkan build Flutter Web di VPS setelah 3 percobaan."
+            exit 1
+          fi
 
           echo "============================================================"
           echo "FLUTTER WEB DEPLOY COMPLETED"
