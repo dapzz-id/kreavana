@@ -167,6 +167,12 @@ Route::middleware(['auth:api', 'user.not_suspended'])->group(function () {
     // Review Dispute (Banding Ulasan)
     Route::post('reviews/{id}/dispute', [OpportunityReviewController::class, 'disputeReview']);
 
+    // Photographer Studio Profile (Gear, Niches, Coverage Areas & Workspace Summary)
+    Route::prefix('photographer')->group(function () {
+        Route::get('studio-profile', [\App\Http\Controllers\PhotographerStudioController::class, 'show']);
+        Route::put('studio-profile', [\App\Http\Controllers\PhotographerStudioController::class, 'update']);
+    });
+
     // Public User Profile
     Route::get('users/{id}/profile', [ProfileController::class, 'getPublicProfile'])
         ->withoutMiddleware(\App\Http\Middleware\ValidateJti::class);

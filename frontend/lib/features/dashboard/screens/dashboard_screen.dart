@@ -15,6 +15,8 @@ import '../../../screens/laporan_screen.dart';
 import '../widgets/eo_design_tokens.dart';
 import '../widgets/eo_dashboard_sections.dart';
 import '../widgets/eo_vendor_partner_section.dart';
+import '../widgets/photographer_design_tokens.dart';
+import '../widgets/photographer_dashboard_sections.dart';
 import '../../../widgets/ai_recommendation_card.dart';
 import '../../../widgets/opportunity_detail_sheet.dart';
 import '../../../models/opportunity_model.dart';
@@ -107,6 +109,8 @@ class _DashboardScreenState extends State<DashboardScreen>
     with TickerProviderStateMixin, AutomaticKeepAliveClientMixin {
   late String _currentRole;
   Map<String, dynamic> _overviewSummary = {};
+  Map<String, dynamic> _photographerWorkspace = {};
+  List<OpportunityModel> _photographerOpportunities = [];
   List<Map<String, dynamic>> _vendorRecommendations = [];
   List<Map<String, dynamic>> _recommendedOpportunities = [];
   List<Map<String, dynamic>> _projectNeeds = [];
@@ -174,6 +178,7 @@ class _DashboardScreenState extends State<DashboardScreen>
   }
 
   bool get _isEventOrganizer => EoDesignTokens.isEventOrganizer(widget.user);
+  bool get _isPhotographer => PhotographerDesignTokens.isPhotographer(widget.user);
 
   SubRoleThemeConfig get _roleThemeConfig =>
       SubRoleThemeEngine.getConfig(widget.user.role, widget.user.subRole);
@@ -235,16 +240,27 @@ class _DashboardScreenState extends State<DashboardScreen>
           DashboardService.getStats(subRole: sub, roleType: roleType).catchError((_) => <Map<String, String>>[])
         else
           Future.value(<Map<String, String>>[]),
+        if (_isPhotographer)
+          DashboardService.getOpportunities(subRole: 'photographer').catchError((_) => <OpportunityModel>[])
+        else
+          Future.value(<OpportunityModel>[]),
       ]);
 
       if (mounted) {
         final res = results[0] as Map<String, dynamic>;
         final contracts = results[1] as List<JobContract>;
         final stats = results[2] as List<Map<String, String>>;
+        final photoOpps = results[3] as List<OpportunityModel>;
 
         setState(() {
           _contracts = contracts;
+          _photographerOpportunities = photoOpps;
           final data = res['data'] ?? {};
+          if (data is Map && data['photographer_workspace'] is Map) {
+            _photographerWorkspace = Map<String, dynamic>.from(
+              data['photographer_workspace'] as Map,
+            );
+          }
           final rawInstStats = data['institution_stats'];
           if (stats.isEmpty && rawInstStats is List && rawInstStats.isNotEmpty) {
             _stats = rawInstStats
@@ -1081,8 +1097,20 @@ class _DashboardScreenState extends State<DashboardScreen>
       );
     }
 
-    // 10. FOTOGRAFER
+    // 10. FOTOGRAFER (100% database-backed — zero hardcoded fallback values)
     if (sub == 'fotografer' || sub == 'photographer') {
+      final photoSummary =
+          (_photographerWorkspace['summary'] as Map<String, dynamic>?) ?? {};
+      final upcomingShoots =
+          (photoSummary['upcoming_shoots_count'] as num?)?.toInt() ??
+              inProgressCount;
+      final editingQueue =
+          (photoSummary['editing_queue_count'] as num?)?.toInt() ?? 0;
+      final portfolioCount =
+          (photoSummary['portfolio_count'] as num?)?.toInt() ?? 0;
+      final monthlyIncome = photoSummary['monthly_income']?.toString() ??
+          _overviewSummary['monthly_income']?.toString() ??
+          'Rp 0';
       return _RoleDashboardConfig(
         badge: '✦ FOTOGRAFER PROFESIONAL',
         greeting: 'Halo, $name! 📸',
@@ -1097,38 +1125,38 @@ class _DashboardScreenState extends State<DashboardScreen>
         metrics: [
           {
             'label': 'Sesi Foto Aktif',
-            'value': inProgressCount > 0 ? '$inProgressCount' : '4',
+            'value': '$upcomingShoots',
             'icon': Icons.camera_alt_outlined,
-            'color': const Color(0xFF6366F1),
-            'trend': '↑ 2 sesi minggu ini',
-            'breakdown': 'Sesi pemotretan aktif dalam proses penjadwalan & editing.',
+            'color': const Color(0xFF2563EB),
+            'trend': upcomingShoots > 0 ? 'Terkonfirmasi' : 'Belum ada sesi',
+            'breakdown': 'Sesi pemotretan aktif dalam proses penjadwalan & pengerjaan.',
             'action': 'Proyek Berjalan',
           },
           {
-            'label': 'Jadwal Pemotretan',
-            'value': _agenda.isNotEmpty ? '${_agenda.length}' : '6',
-            'icon': Icons.calendar_month_outlined,
-            'color': const Color(0xFF10B981),
-            'trend': 'Jadwal terkonfirmasi',
-            'breakdown': 'Sesi foto terdaftar di kalender kerja Anda.',
-            'action': 'Atur Jadwal',
+            'label': 'Antrean Editing',
+            'value': '$editingQueue',
+            'icon': Icons.auto_fix_high_outlined,
+            'color': const Color(0xFFD97706),
+            'trend': editingQueue > 0 ? 'Perlu kirim hasil' : 'Semua selesai',
+            'breakdown': 'Proyek pasca-pemotretan yang sedang dalam tahap editing & pengiriman.',
+            'action': 'Proyek Berjalan',
           },
           {
             'label': 'Portofolio Foto',
-            'value': '28 Foto',
+            'value': '$portfolioCount Foto',
             'icon': Icons.collections_outlined,
-            'color': const Color(0xFFF59E0B),
-            'trend': 'Karya terpublikasi',
-            'breakdown': 'Foto dan album karya yang tampil di marketplace.',
+            'color': const Color(0xFF7C3AED),
+            'trend': portfolioCount > 0 ? 'Karya terpublikasi' : 'Upload karya pertama',
+            'breakdown': 'Foto dan album karya nyata di galeri portofolio Anda.',
             'action': 'Tambah Karya',
           },
           {
-            'label': 'Pendapatan Foto',
-            'value': _overviewSummary['monthly_income']?.toString() ?? 'Rp 8,5 Jt',
+            'label': 'Pendapatan Bulan Ini',
+            'value': monthlyIncome,
             'icon': Icons.account_balance_wallet_outlined,
-            'color': const Color(0xFF3B82F6),
-            'trend': '↑ 18% bulan ini',
-            'breakdown': 'Total honorarium dari sesi foto yang telah selesai.',
+            'color': const Color(0xFF059669),
+            'trend': 'Data transaksi riil',
+            'breakdown': 'Total honorarium dari sesi foto yang tercatat bulan ini.',
             'action': 'Grafik Performa',
           },
         ],
@@ -1141,9 +1169,9 @@ class _DashboardScreenState extends State<DashboardScreen>
           {'icon': Icons.insights_rounded, 'label': 'Grafik Performa'},
         ],
         aiTips: [
-          'Unggah foto beresolusi tinggi dengan watermark halus untuk portofolio',
-          'Pastikan rincian gear kamera dan lensa tertulis jelas di paket foto',
-          'Kirim teaser foto H+1 setelah pemotretan untuk memikat klien',
+          'Unggah foto beresolusi tinggi untuk portofolio agar masuk kategori Talenta Baru',
+          'Pastikan rincian gear kamera, lensa, dan spesifikasi paket tertulis jelas',
+          'Kirim progres seleksi & teaser foto agar klien lebih cepat menyetujui hasil',
         ],
       );
     }
@@ -8768,6 +8796,194 @@ class _DashboardScreenState extends State<DashboardScreen>
         appBar: _buildAppBar(isDark),
         body: RefreshIndicator(
           color: EoDesignTokens.primaryBlue,
+          onRefresh: _loadDashboardData,
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: EdgeInsets.fromLTRB(
+              screenWidth < 600 ? 12 : 20,
+              20,
+              screenWidth < 600 ? 12 : 20,
+              110,
+            ),
+            child: isWide
+                ? Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: mainColumn),
+                      const SizedBox(width: 20),
+                      SizedBox(width: sidebarWidth, child: rightSidebar),
+                    ],
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      mainColumn,
+                      const SizedBox(height: 20),
+                      rightSidebar,
+                    ],
+                  ),
+          ),
+        ),
+      );
+    }
+
+    if (_isPhotographer) {
+      final photoSummary =
+          (_photographerWorkspace['summary'] as Map<String, dynamic>?) ?? {};
+      final upcomingShoots =
+          ((_photographerWorkspace['upcoming_shoots'] as List?) ?? const [])
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList();
+      final postProductionQueue =
+          ((_photographerWorkspace['post_production_queue'] as List?) ??
+                  const [])
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList();
+      final weekendAvailability =
+          ((_photographerWorkspace['weekend_availability'] as List?) ??
+                  const [])
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList();
+      final recentPortfolio =
+          ((_photographerWorkspace['recent_portfolio'] as List?) ?? const [])
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList();
+      final studioProfile =
+          (_photographerWorkspace['studio_profile'] as Map<String, dynamic>?) ??
+              {};
+
+      final featuredUrl = recentPortfolio.isNotEmpty
+          ? recentPortfolio.first['image_url']?.toString()
+          : null;
+      final sidebarWidth = screenWidth > 1400
+          ? 320.0
+          : (screenWidth > 1200 ? 300.0 : 284.0);
+
+      void handlePhotoAction(String actionKey) {
+        switch (actionKey) {
+          case 'foto_galeri':
+          case 'foto_paket':
+          case 'foto_booking':
+          case 'foto_area':
+            _openCreatorService(actionKey);
+            break;
+          case 'proyek_saya':
+            context.go(AppRoutes.proyek);
+            break;
+          case 'kapasitas_jadwal':
+            context.go(AppRoutes.kapasitasJadwal);
+            break;
+          case 'kolaborasi':
+            context.go(AppRoutes.kolaborasi);
+            break;
+          case 'peluang_lokasi':
+            context.go(AppRoutes.explore);
+            break;
+          case 'peluang_proyek':
+            context.go(AppRoutes.peluangProyek);
+            break;
+          case 'marketplace':
+            context.go(AppRoutes.marketplaceKarya);
+            break;
+          case 'pembayaran':
+            context.go(AppRoutes.wallet);
+            break;
+          case 'penyimpanan':
+            context.go(AppRoutes.pengaturanPenyimpanan);
+            break;
+          default:
+            _navigateTo(actionKey);
+        }
+      }
+
+      final mainColumn = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          RepaintBoundary(
+            child: PhotographerHeroBanner(
+              user: widget.user,
+              isDark: isDark,
+              featuredPortfolioImageUrl: featuredUrl,
+              portfolioCount:
+                  (photoSummary['portfolio_count'] as num?)?.toInt() ??
+                      recentPortfolio.length,
+              completedShootsCount:
+                  (photoSummary['completed_shoots_count'] as num?)?.toInt() ??
+                      0,
+              onUploadPhoto: () => handlePhotoAction('foto_galeri'),
+              onManagePackagesAndSchedule: () =>
+                  handlePhotoAction('foto_paket'),
+            ),
+          ),
+          const SizedBox(height: 18),
+          RepaintBoundary(
+            child: PhotographerMetricCardsRow(
+              isDark: isDark,
+              summary: photoSummary,
+              onTapCard: handlePhotoAction,
+            ),
+          ),
+          const SizedBox(height: 18),
+          RepaintBoundary(
+            child: PhotographerShootsAndPipelineSection(
+              isDark: isDark,
+              upcomingShoots: upcomingShoots,
+              postProductionQueue: postProductionQueue,
+              weekendAvailability: weekendAvailability,
+              onManageSchedule: () => handlePhotoAction('kapasitas_jadwal'),
+              onOpenProjects: () => handlePhotoAction('proyek_saya'),
+            ),
+          ),
+          const SizedBox(height: 18),
+          RepaintBoundary(
+            child: PhotographerPortfolioShowcaseSection(
+              isDark: isDark,
+              recentPortfolio: recentPortfolio,
+              onUploadPhoto: () => handlePhotoAction('foto_galeri'),
+              onOpenGallery: () => handlePhotoAction('foto_galeri'),
+            ),
+          ),
+          const SizedBox(height: 18),
+          RepaintBoundary(
+            child: PhotographerOpportunitiesSection(
+              isDark: isDark,
+              opportunities: _photographerOpportunities,
+              onTapOpportunity: (opp) {
+                OpportunityDetailSheet.show(
+                  context,
+                  opportunity: opp,
+                  currentUserId: widget.user.id,
+                  isCreator: true,
+                );
+              },
+              onOpenMap: () => handlePhotoAction('peluang_lokasi'),
+              onViewAll: () => handlePhotoAction('peluang_proyek'),
+            ),
+          ),
+        ],
+      );
+
+      final rightSidebar = RepaintBoundary(
+        child: PhotographerRightSidebarPanel(
+          user: widget.user,
+          isDark: isDark,
+          summary: photoSummary,
+          studioProfile: studioProfile,
+          onStudioProfileUpdated: _loadDashboardData,
+          onOpenStorage: () => handlePhotoAction('penyimpanan'),
+          onTapQuickAction: handlePhotoAction,
+        ),
+      );
+
+      return Scaffold(
+        backgroundColor: PhotographerDesignTokens.pageBg(isDark),
+        appBar: _buildAppBar(isDark),
+        body: RefreshIndicator(
+          color: PhotographerDesignTokens.primaryAccent,
           onRefresh: _loadDashboardData,
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),

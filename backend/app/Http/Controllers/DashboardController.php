@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use App\Contracts\DashboardServiceInterface;
 use App\Services\EoDashboardService;
 use App\Services\OpportunityService;
+use App\Services\PhotographerDashboardService;
 use App\Traits\ApiResponse;
 
 class DashboardController extends Controller
@@ -15,15 +16,18 @@ class DashboardController extends Controller
     protected DashboardServiceInterface $dashboardService;
     protected OpportunityService $opportunityService;
     protected EoDashboardService $eoDashboardService;
+    protected PhotographerDashboardService $photographerDashboardService;
 
     public function __construct(
         DashboardServiceInterface $dashboardService,
         OpportunityService $opportunityService,
-        ?EoDashboardService $eoDashboardService = null
+        ?EoDashboardService $eoDashboardService = null,
+        ?PhotographerDashboardService $photographerDashboardService = null
     ) {
         $this->dashboardService = $dashboardService;
         $this->opportunityService = $opportunityService;
         $this->eoDashboardService = $eoDashboardService ?? app(EoDashboardService::class);
+        $this->photographerDashboardService = $photographerDashboardService ?? app(PhotographerDashboardService::class);
     }
 
     public function stats(Request $request)
@@ -66,6 +70,12 @@ class DashboardController extends Controller
         if ($user && $this->eoDashboardService->isEventOrganizer($user)) {
             $eoSummary = $this->eoDashboardService->getSummaryForUser($user);
             $overview['summary'] = array_merge($overview['summary'] ?? [], $eoSummary);
+        }
+
+        if ($user && $this->photographerDashboardService->isPhotographer($user)) {
+            $photoWorkspace = $this->photographerDashboardService->getWorkspaceForUser($user);
+            $overview['summary'] = array_merge($overview['summary'] ?? [], $photoWorkspace['summary']);
+            $overview['photographer_workspace'] = $photoWorkspace;
         }
 
         return $this->successResponse('Ringkasan dashboard klien berhasil diambil', $overview);

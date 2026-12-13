@@ -68,6 +68,14 @@ class CreatorServiceController extends Controller
             return $this->errorResponse('Foto thumbnail wajib dilampirkan untuk paket layanan.', 422);
         }
 
+        // Normalize package_specs if sent as JSON string (e.g., via multipart FormData)
+        if ($request->has('package_specs') && is_string($request->input('package_specs'))) {
+            $decodedSpecs = json_decode($request->input('package_specs'), true);
+            if (is_array($decodedSpecs)) {
+                $request->merge(['package_specs' => $decodedSpecs]);
+            }
+        }
+
         $validated = $request->validate([
             'title' => 'required|string|max:200',
             'description' => 'nullable|string',
@@ -77,6 +85,13 @@ class CreatorServiceController extends Controller
             'package_type' => 'nullable|string|max:100',
             'thumbnail' => 'nullable|image|mimes:jpeg,jpg,png,webp|max:5120',
             'thumbnail_url' => 'nullable|string',
+            'package_specs' => 'nullable|array',
+            'package_specs.duration_hours' => 'nullable|integer|min:1|max:168',
+            'package_specs.edited_photos_count' => 'nullable|integer|min:0|max:5000',
+            'package_specs.delivery_days' => 'nullable|integer|min:1|max:90',
+            'package_specs.includes_raw' => 'nullable|boolean',
+            'package_specs.includes_print_album' => 'nullable|boolean',
+            'package_specs.transport_note' => 'nullable|string|max:200',
         ]);
 
         if ($request->hasFile('thumbnail')) {
@@ -186,6 +201,13 @@ class CreatorServiceController extends Controller
             return $this->errorResponse('Hanya Event Organizer yang dapat mengelola paket event.', 403);
         }
 
+        if ($request->has('package_specs') && is_string($request->input('package_specs'))) {
+            $decodedSpecs = json_decode($request->input('package_specs'), true);
+            if (is_array($decodedSpecs)) {
+                $request->merge(['package_specs' => $decodedSpecs]);
+            }
+        }
+
         $validated = $request->validate([
             'title' => 'sometimes|required|string|max:200',
             'description' => 'nullable|string',
@@ -195,6 +217,13 @@ class CreatorServiceController extends Controller
             'duration_info' => 'nullable|string|max:100',
             'thumbnail' => 'nullable|image|mimes:jpeg,jpg,png,webp|max:5120',
             'thumbnail_url' => 'nullable|string',
+            'package_specs' => 'nullable|array',
+            'package_specs.duration_hours' => 'nullable|integer|min:1|max:168',
+            'package_specs.edited_photos_count' => 'nullable|integer|min:0|max:5000',
+            'package_specs.delivery_days' => 'nullable|integer|min:1|max:90',
+            'package_specs.includes_raw' => 'nullable|boolean',
+            'package_specs.includes_print_album' => 'nullable|boolean',
+            'package_specs.transport_note' => 'nullable|string|max:200',
             ...($isCreatorPackage ? [] : ['status' => 'sometimes|required|in:active,inactive']),
         ]);
 

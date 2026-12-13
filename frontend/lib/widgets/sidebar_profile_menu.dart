@@ -716,16 +716,31 @@ class _SidebarProfileMenuState extends State<SidebarProfileMenu> {
                               ),
                             ),
                             const SizedBox(height: 1),
-                            Text(
-                              '@${effectiveUser.username}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: widget.isDark
-                                    ? Colors.grey.shade400
-                                    : Colors.grey.shade600,
-                              ),
+                            Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    '@${effectiveUser.username}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: widget.isDark
+                                          ? Colors.grey.shade400
+                                          : Colors.grey.shade600,
+                                    ),
+                                  ),
+                                ),
+                                if (_SubscriptionTierBadge.isUpgraded(
+                                  effectiveUser.subscriptionTier,
+                                )) ...[
+                                  const SizedBox(width: 6),
+                                  _SubscriptionTierBadge(
+                                    tier: effectiveUser.subscriptionTier,
+                                    isDark: widget.isDark,
+                                  ),
+                                ],
+                              ],
                             ),
                           ],
                         ),
@@ -885,6 +900,10 @@ class _UpwardProfilePopupCard extends StatelessWidget {
                 // ── Saved Accounts List ─────────────────────────────────────
                 ...savedList.map((acc) {
                   final isActive = acc.userId == activeUser.id;
+                  final displayUser = isActive ? activeUser : acc.user;
+                  final showTierBadge = _SubscriptionTierBadge.isUpgraded(
+                    displayUser.subscriptionTier,
+                  );
                   return InkWell(
                     onTap: isActive
                         ? null
@@ -904,7 +923,7 @@ class _UpwardProfilePopupCard extends StatelessWidget {
                           : Colors.transparent,
                       child: Row(
                         children: [
-                          avatarBuilder(acc.user, 15),
+                          avatarBuilder(displayUser, 15),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Column(
@@ -912,7 +931,7 @@ class _UpwardProfilePopupCard extends StatelessWidget {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Text(
-                                  acc.user.name,
+                                  displayUser.name,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
@@ -923,14 +942,28 @@ class _UpwardProfilePopupCard extends StatelessWidget {
                                     color: textColor,
                                   ),
                                 ),
-                                Text(
-                                  roleLabelBuilder(acc.user),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 10.5,
-                                    color: mutedColor,
-                                  ),
+                                const SizedBox(height: 2),
+                                Row(
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        roleLabelBuilder(displayUser),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 10.5,
+                                          color: mutedColor,
+                                        ),
+                                      ),
+                                    ),
+                                    if (showTierBadge) ...[
+                                      const SizedBox(width: 6),
+                                      _SubscriptionTierBadge(
+                                        tier: displayUser.subscriptionTier,
+                                        isDark: isDark,
+                                      ),
+                                    ],
+                                  ],
                                 ),
                               ],
                             ),
@@ -1051,6 +1084,91 @@ class _UpwardProfilePopupCard extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+class _SubscriptionTierBadge extends StatelessWidget {
+  final String tier;
+  final bool isDark;
+
+  const _SubscriptionTierBadge({
+    required this.tier,
+    required this.isDark,
+  });
+
+  static String _normalize(String raw) => raw.trim().toLowerCase();
+
+  /// Hanya menampilkan badge untuk paket berbayar (Plus / Pro / Super).
+  /// Paket Basic / Free sengaja tidak ditampilkan agar tampilan tetap bersih.
+  static bool isUpgraded(String rawTier) {
+    final t = _normalize(rawTier);
+    return t == 'plus' || t == 'pro' || t == 'super';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = _normalize(tier);
+    if (!isUpgraded(t)) return const SizedBox.shrink();
+
+    final String label;
+    final IconData icon;
+    final Color primary;
+
+    switch (t) {
+      case 'super':
+        label = 'SUPER';
+        icon = Icons.auto_awesome_rounded;
+        primary = const Color(0xFFD97706); // Amber Gold
+        break;
+      case 'pro':
+        label = 'PRO';
+        icon = Icons.workspace_premium_rounded;
+        primary = const Color(0xFF7C3AED); // Royal Violet
+        break;
+      default:
+        label = 'PLUS';
+        icon = Icons.bolt_rounded;
+        primary = const Color(0xFF2563EB); // Cobalt Blue
+        break;
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 5.5, vertical: 1.5),
+      decoration: BoxDecoration(
+        color: primary.withValues(alpha: isDark ? 0.22 : 0.11),
+        borderRadius: BorderRadius.circular(5),
+        border: Border.all(
+          color: primary.withValues(alpha: isDark ? 0.55 : 0.35),
+          width: 0.8,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            icon,
+            size: 9.5,
+            color: isDark ? _lighten(primary) : primary,
+          ),
+          const SizedBox(width: 2.5),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 8.5,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.45,
+              height: 1.1,
+              color: isDark ? _lighten(primary) : primary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Color _lighten(Color c) {
+    final hsl = HSLColor.fromColor(c);
+    return hsl.withLightness((hsl.lightness + 0.18).clamp(0.0, 0.92)).toColor();
   }
 }
 
