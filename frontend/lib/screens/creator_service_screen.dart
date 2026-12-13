@@ -290,13 +290,13 @@ class CreatorServiceData {
   });
 
   static const Map<String, CreatorServiceData> registry = {
-    // ─── Fotografer ────────────────────────────────────────────────
+    // ─── Fotografer (1-Tone Golden Hour Bronze) ────────────────────
     'foto_galeri': CreatorServiceData(
       key: 'foto_galeri',
       title: 'Galeri Portofolio',
       subtitle: 'Koleksi karya fotografi terbaik',
       icon: Icons.photo_library_outlined,
-      gradient: [Color(0xFF6D28D9), Color(0xFF7C3AED), Color(0xFF8B5CF6)],
+      gradient: [Color(0xFF92400E), Color(0xFFB45309), Color(0xFFD97706)],
       isGrid: true,
     ),
     'foto_booking': CreatorServiceData(
@@ -304,7 +304,7 @@ class CreatorServiceData {
       title: 'Booking & Jadwal',
       subtitle: 'Kelola jadwal pemotretan Anda',
       icon: Icons.calendar_today_outlined,
-      gradient: [Color(0xFF6D28D9), Color(0xFF7C3AED), Color(0xFF8B5CF6)],
+      gradient: [Color(0xFF92400E), Color(0xFFB45309), Color(0xFFD97706)],
       actionLabel: 'Konfirmasi Booking',
     ),
     'foto_paket': CreatorServiceData(
@@ -312,7 +312,7 @@ class CreatorServiceData {
       title: 'Paket Harga',
       subtitle: 'Layanan fotografi dengan harga transparan',
       icon: Icons.payments_outlined,
-      gradient: [Color(0xFF6D28D9), Color(0xFF7C3AED), Color(0xFF8B5CF6)],
+      gradient: [Color(0xFF92400E), Color(0xFFB45309), Color(0xFFD97706)],
       actionLabel: 'Pilih Paket',
     ),
     // ─── Videografer ───────────────────────────────────────────────
@@ -321,7 +321,7 @@ class CreatorServiceData {
       title: 'Cakupan Area',
       subtitle: 'Wilayah layanan & biaya transportasi',
       icon: Icons.location_on_outlined,
-      gradient: [Color(0xFF6D28D9), Color(0xFF7C3AED), Color(0xFF8B5CF6)],
+      gradient: [Color(0xFF92400E), Color(0xFFB45309), Color(0xFFD97706)],
     ),
     'video_galeri': CreatorServiceData(
       key: 'video_galeri',

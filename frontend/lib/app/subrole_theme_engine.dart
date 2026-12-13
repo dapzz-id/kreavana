@@ -302,14 +302,14 @@ class SubRoleThemeEngine {
       slug: 'photographer',
       label: 'Fotografer Profesional',
       icon: Icons.photo_camera_rounded,
-      primaryColor: Color(0xFF7C3AED), // Royal Purple
+      primaryColor: Color(0xFFB45309), // Golden Hour Bronze
       description: 'Spesialis fotografi komersial, studio, event, & portrait',
     ),
     'fotografer': SubRoleThemeConfig(
       slug: 'fotografer',
       label: 'Fotografer Profesional',
       icon: Icons.camera_alt_rounded,
-      primaryColor: Color(0xFF7C3AED),
+      primaryColor: Color(0xFFB45309), // Golden Hour Bronze
       description: 'Spesialis fotografi komersial, studio, event, & portrait',
     ),
     'videographer': SubRoleThemeConfig(

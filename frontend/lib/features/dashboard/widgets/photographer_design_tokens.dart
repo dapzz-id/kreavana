@@ -3,30 +3,38 @@ import '../../../models/user_model.dart';
 import '../../../widgets/creator_sidebar_menus.dart';
 
 /// Editorial Visual-Studio Design System for Kreavana's Photographer workspace.
+/// 1-Tone Golden Hour Bronze (#B45309) + Warm Studio Neutral Stone.
 class PhotographerDesignTokens {
   PhotographerDesignTokens._();
 
-  // Brand & Surface Palette (Clean Editorial Studio)
-  static const Color primaryAccent = Color(0xFF2563EB); // Crisp Lens Cobalt
-  static const Color studioCharcoal = Color(0xFF0F172A);
-  static const Color studioSlate = Color(0xFF1E293B);
-  static const Color warmAmber = Color(0xFFD97706);
+  // Brand & Surface Palette (1-Tone Golden Hour Bronze + Warm Studio Stone)
+  static const Color primaryAccent = Color(0xFFB45309); // Golden Hour Bronze
+  static const Color primaryDeep = Color(0xFF92400E); // Deep Umber Bronze
+  static const Color primarySoft = Color(0xFFFEF3C7); // Warm Cream Tint
+  static const Color studioCharcoal = Color(0xFF1C1917); // Warm Stone Charcoal
+  static const Color studioSlate = Color(0xFF292524); // Warm Espresso Slate
+  static const Color warmAmber = Color(0xFFD97706); // Highlight Amber
 
-  static const Color bgLight = Color(0xFFF8FAFC);
+  static const Color bgLight = Color(0xFFFAF8F5); // Warm Studio Paper
   static const Color surfaceLight = Color(0xFFFFFFFF);
-  static const Color textPrimaryLight = Color(0xFF0F172A);
-  static const Color textMutedLight = Color(0xFF64748B);
-  static const Color borderLight = Color(0xFFE2E8F0);
+  static const Color innerSurfaceLight = Color(0xFFF6F2EC); // Soft Sand Surface
+  static const Color textPrimaryLight = Color(0xFF1C1917);
+  static const Color textMutedLight = Color(0xFF78716C);
+  static const Color borderLight = Color(0xFFEAE3D9); // Warm Sand Border
 
-  static const Color bgDark = Color(0xFF0B1120);
-  static const Color surfaceDark = Color(0xFF151E32);
-  static const Color textPrimaryDark = Color(0xFFF8FAFC);
-  static const Color textMutedDark = Color(0xFF94A3B8);
-  static const Color borderDark = Color(0xFF26334D);
+  static const Color bgDark = Color(0xFF141210); // Darkroom Charcoal
+  static const Color surfaceDark = Color(0xFF1C1917); // Warm Dark Stone
+  static const Color innerSurfaceDark = Color(0xFF24201D);
+  static const Color textPrimaryDark = Color(0xFFFAF8F5);
+  static const Color textMutedDark = Color(0xFFA8A29E);
+  static const Color borderDark = Color(0xFF2E2925);
 
-  static const Color statusSuccess = Color(0xFF059669);
-  static const Color statusWarning = Color(0xFFD97706);
+  static const Color statusSuccess = Color(0xFF15803D);
+  static const Color statusWarning = Color(0xFFB45309);
   static const Color statusDanger = Color(0xFFDC2626);
+
+  static Color accentFor(bool isDark) => isDark ? warmAmber : primaryAccent;
+  static Color innerBg(bool isDark) => isDark ? innerSurfaceDark : innerSurfaceLight;
 
   static const double radiusCard = 14.0;
   static const double radiusControl = 10.0;

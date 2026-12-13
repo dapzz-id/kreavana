@@ -1127,7 +1127,7 @@ class _DashboardScreenState extends State<DashboardScreen>
             'label': 'Sesi Foto Aktif',
             'value': '$upcomingShoots',
             'icon': Icons.camera_alt_outlined,
-            'color': const Color(0xFF2563EB),
+            'color': const Color(0xFFB45309),
             'trend': upcomingShoots > 0 ? 'Terkonfirmasi' : 'Belum ada sesi',
             'breakdown': 'Sesi pemotretan aktif dalam proses penjadwalan & pengerjaan.',
             'action': 'Proyek Berjalan',
@@ -1136,7 +1136,7 @@ class _DashboardScreenState extends State<DashboardScreen>
             'label': 'Antrean Editing',
             'value': '$editingQueue',
             'icon': Icons.auto_fix_high_outlined,
-            'color': const Color(0xFFD97706),
+            'color': const Color(0xFFB45309),
             'trend': editingQueue > 0 ? 'Perlu kirim hasil' : 'Semua selesai',
             'breakdown': 'Proyek pasca-pemotretan yang sedang dalam tahap editing & pengiriman.',
             'action': 'Proyek Berjalan',
@@ -1145,7 +1145,7 @@ class _DashboardScreenState extends State<DashboardScreen>
             'label': 'Portofolio Foto',
             'value': '$portfolioCount Foto',
             'icon': Icons.collections_outlined,
-            'color': const Color(0xFF7C3AED),
+            'color': const Color(0xFFB45309),
             'trend': portfolioCount > 0 ? 'Karya terpublikasi' : 'Upload karya pertama',
             'breakdown': 'Foto dan album karya nyata di galeri portofolio Anda.',
             'action': 'Tambah Karya',
@@ -1154,7 +1154,7 @@ class _DashboardScreenState extends State<DashboardScreen>
             'label': 'Pendapatan Bulan Ini',
             'value': monthlyIncome,
             'icon': Icons.account_balance_wallet_outlined,
-            'color': const Color(0xFF059669),
+            'color': const Color(0xFFB45309),
             'trend': 'Data transaksi riil',
             'breakdown': 'Total honorarium dari sesi foto yang tercatat bulan ini.',
             'action': 'Grafik Performa',
@@ -8630,19 +8630,28 @@ class _DashboardScreenState extends State<DashboardScreen>
     final shellScope = KreavanaShellScope.maybeOf(context);
     final showDrawerBtn = isMobileShell && (shellScope?.hasDrawer ?? false);
     final isEo = _isEventOrganizer;
-    final barAccent = isEo ? EoDesignTokens.primaryBlue : AppTheme.primaryPurple;
+    final isPhoto = _isPhotographer;
+    final barAccent = isEo
+        ? EoDesignTokens.primaryBlue
+        : (isPhoto
+            ? PhotographerDesignTokens.accentFor(isDark)
+            : AppTheme.primaryPurple);
 
     return AppBar(
       toolbarHeight: 70,
       automaticallyImplyLeading: false,
-      backgroundColor: isEo ? EoDesignTokens.cardBg(isDark) : null,
-      bottom: isEo
+      backgroundColor: isEo
+          ? EoDesignTokens.cardBg(isDark)
+          : (isPhoto ? PhotographerDesignTokens.cardBg(isDark) : null),
+      bottom: (isEo || isPhoto)
           ? PreferredSize(
               preferredSize: const Size.fromHeight(1),
               child: Divider(
                 height: 1,
                 thickness: 1,
-                color: EoDesignTokens.cardBorder(isDark),
+                color: isEo
+                    ? EoDesignTokens.cardBorder(isDark)
+                    : PhotographerDesignTokens.cardBorder(isDark),
               ),
             )
           : null,

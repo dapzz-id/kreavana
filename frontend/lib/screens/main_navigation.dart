@@ -7,6 +7,7 @@ import '../models/user_model.dart';
 import '../features/auth/services/auth_service.dart';
 import '../services/profile_service.dart';
 import '../features/dashboard/screens/dashboard_screen.dart';
+import '../features/dashboard/widgets/photographer_design_tokens.dart';
 import 'marketing_dashboard_screen.dart';
 import 'notifications_screen.dart';
 import 'profile_screen.dart';
@@ -313,7 +314,9 @@ class _MainNavigationState extends State<MainNavigation> {
       _currentUser,
     );
     final activeColor = isAi
-        ? ((_isCompany || _isEventOrganizer) ? defaultAccent : const Color(0xFF8B5CF6))
+        ? ((_isCompany || _isEventOrganizer || _isPhotographer)
+            ? defaultAccent
+            : const Color(0xFF8B5CF6))
         : defaultAccent;
 
     return SidebarHoverTile(
@@ -377,6 +380,7 @@ class _MainNavigationState extends State<MainNavigation> {
       CreatorSidebarMenus.hasSpecificSubRole(_currentUser.subRole);
 
   bool get _isEventOrganizer => EoDesignTokens.isEventOrganizer(_currentUser);
+  bool get _isPhotographer => PhotographerDesignTokens.isPhotographer(_currentUser);
 
   bool get _isCompany {
     final sub = CreatorSidebarMenus.normalizeSubRole(_currentUser.subRole);
@@ -1964,14 +1968,18 @@ class _MainNavigationState extends State<MainNavigation> {
               decoration: BoxDecoration(
                 color: _isEventOrganizer
                     ? (isDark ? EoDesignTokens.bgDark : Colors.white)
-                    : (isDark ? const Color(0xFF141221) : Colors.white),
+                    : (_isPhotographer
+                        ? (isDark ? PhotographerDesignTokens.bgDark : Colors.white)
+                        : (isDark ? const Color(0xFF141221) : Colors.white)),
                 border: Border(
                   right: BorderSide(
                     color: _isEventOrganizer
                         ? EoDesignTokens.cardBorder(isDark)
-                        : (isDark
-                            ? const Color(0xFF2D2A3E)
-                            : Colors.grey.shade200),
+                        : (_isPhotographer
+                            ? PhotographerDesignTokens.cardBorder(isDark)
+                            : (isDark
+                                ? const Color(0xFF2D2A3E)
+                                : Colors.grey.shade200)),
                     width: 1,
                   ),
                 ),
