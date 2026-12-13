@@ -33,6 +33,12 @@ class UserModel {
   final List<String> institutionPermissions;
   final String? parentInstitutionId;
   final bool twoFactorEnabled;
+  final String? referralCode;
+  final String? institutionCode;
+  final String? affiliatedInstitutionId;
+  final String? affiliatedInstitutionName;
+  final String? affiliatedInstitutionAvatarUrl;
+  final String? affiliatedInstitutionCode;
 
   static const List<String> defaultInstitutionPermissions = [
     'program_magang',
@@ -65,6 +71,12 @@ class UserModel {
     this.institutionPermissions = const [],
     this.parentInstitutionId,
     this.twoFactorEnabled = false,
+    this.referralCode,
+    this.institutionCode,
+    this.affiliatedInstitutionId,
+    this.affiliatedInstitutionName,
+    this.affiliatedInstitutionAvatarUrl,
+    this.affiliatedInstitutionCode,
     this.createdAt,
     this.balance = 0.0,
     this.followersCount = 0,
@@ -164,6 +176,8 @@ class UserModel {
     return govtKeywords.contains(r) || govtKeywords.contains(s);
   }
 
+  bool get isOrganization => isInstitution || isGovernment || isCorporate;
+
   bool get isClientVerified => isCorporate || isInstitution || (isClient && isVerified);
   bool get isCreatorVerified => isCreator && (isVerified || isCreatorApproved);
 
@@ -260,6 +274,21 @@ class UserModel {
       twoFactorEnabled: json['two_factor_enabled'] == true ||
           json['two_factor_enabled'] == 1 ||
           json['two_factor_enabled'] == '1',
+      referralCode: json['referral_code']?.toString(),
+      institutionCode: json['institution_code']?.toString(),
+      affiliatedInstitutionId: json['affiliated_institution_id']?.toString() ??
+          (json['affiliated_institution'] is Map
+              ? json['affiliated_institution']['id']?.toString()
+              : null),
+      affiliatedInstitutionName: json['affiliated_institution'] is Map
+          ? json['affiliated_institution']['name']?.toString()
+          : json['affiliated_institution_name']?.toString(),
+      affiliatedInstitutionAvatarUrl: json['affiliated_institution'] is Map
+          ? json['affiliated_institution']['avatar_url']?.toString()
+          : json['affiliated_institution_avatar_url']?.toString(),
+      affiliatedInstitutionCode: json['affiliated_institution'] is Map
+          ? json['affiliated_institution']['institution_code']?.toString()
+          : json['affiliated_institution_code']?.toString(),
       createdAt: json['created_at'],
       balance: json['balance'] != null
           ? double.parse(json['balance'].toString())
@@ -310,6 +339,16 @@ class UserModel {
       'institution_permissions': institutionPermissions,
       'parent_institution_id': parentInstitutionId,
       'two_factor_enabled': twoFactorEnabled,
+      'referral_code': referralCode,
+      'institution_code': institutionCode,
+      'affiliated_institution_id': affiliatedInstitutionId,
+      if (affiliatedInstitutionId != null)
+        'affiliated_institution': {
+          'id': affiliatedInstitutionId,
+          'name': affiliatedInstitutionName,
+          'avatar_url': affiliatedInstitutionAvatarUrl,
+          'institution_code': affiliatedInstitutionCode,
+        },
     };
   }
 
@@ -338,6 +377,12 @@ class UserModel {
     List<String>? institutionPermissions,
     String? parentInstitutionId,
     bool? twoFactorEnabled,
+    String? referralCode,
+    String? institutionCode,
+    String? affiliatedInstitutionId,
+    String? affiliatedInstitutionName,
+    String? affiliatedInstitutionAvatarUrl,
+    String? affiliatedInstitutionCode,
   }) {
     return UserModel(
       id: id ?? this.id,
@@ -368,6 +413,16 @@ class UserModel {
           institutionPermissions ?? this.institutionPermissions,
       parentInstitutionId: parentInstitutionId ?? this.parentInstitutionId,
       twoFactorEnabled: twoFactorEnabled ?? this.twoFactorEnabled,
+      referralCode: referralCode ?? this.referralCode,
+      institutionCode: institutionCode ?? this.institutionCode,
+      affiliatedInstitutionId:
+          affiliatedInstitutionId ?? this.affiliatedInstitutionId,
+      affiliatedInstitutionName:
+          affiliatedInstitutionName ?? this.affiliatedInstitutionName,
+      affiliatedInstitutionAvatarUrl:
+          affiliatedInstitutionAvatarUrl ?? this.affiliatedInstitutionAvatarUrl,
+      affiliatedInstitutionCode:
+          affiliatedInstitutionCode ?? this.affiliatedInstitutionCode,
     );
   }
 

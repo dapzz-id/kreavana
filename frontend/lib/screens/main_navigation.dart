@@ -40,6 +40,7 @@ import '../widgets/creator_sidebar_menus.dart';
 import '../widgets/kreavana_ai_floating_widget.dart';
 import 'kreavana_ai_screen.dart';
 import 'admin_system_settings_screen.dart';
+import 'admin_referrals_screen.dart';
 import '../services/system_settings_service.dart';
 import '../widgets/feature_disabled_view.dart';
 import '../widgets/app_sweet_alert.dart';
@@ -81,6 +82,7 @@ class _MainNavigationState extends State<MainNavigation> {
         3 => 'admin_settings',
         4 => 'admin_notifications',
         5 => 'admin_profile',
+        6 => 'admin_referrals',
         _ => 'admin_dashboard',
       };
     }
@@ -980,6 +982,16 @@ class _MainNavigationState extends State<MainNavigation> {
           isMobileDrawer: isMobileDrawer,
         ),
         _buildSidebarItem(
+          icon: Icons.card_giftcard_outlined,
+          activeIcon: Icons.card_giftcard_rounded,
+          label: 'Catatan Referral',
+          index: 6,
+          theme: theme,
+          isDark: isDark,
+          isCollapsed: isCollapsed,
+          isMobileDrawer: isMobileDrawer,
+        ),
+        _buildSidebarItem(
           icon: Icons.notifications_none_outlined,
           activeIcon: Icons.notifications,
           label: 'Notifikasi',
@@ -1788,6 +1800,7 @@ class _MainNavigationState extends State<MainNavigation> {
           onUserUpdated: _onUserUpdated,
           onLogout: _onLogout,
         ),
+        6 => AdminReferralsScreen(user: _currentUser),
         _ => const SizedBox.shrink(),
       };
     }

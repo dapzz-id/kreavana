@@ -77,6 +77,7 @@ class AppRoutes {
   static const adminVerification = '/verifikasi';
   static const adminResolution = '/resolusi';
   static const adminSystemSettings = '/admin-settings';
+  static const adminReferrals = '/admin-referrals';
   static const verifyEmail = '/verify-email';
   static const verifyMfa = '/login/mfa';
   static const peluangProyek = '/peluang-proyek';
@@ -196,6 +197,7 @@ class AppRoutes {
     3: AppRoutes.adminSystemSettings,
     4: AppRoutes.notifikasi,
     5: AppRoutes.profil,
+    6: AppRoutes.adminReferrals,
   };
 
   /// Dapatkan path URL route dari index MainNavigation
@@ -232,6 +234,7 @@ const _adminRouteIndexMap = {
   AppRoutes.adminSystemSettings: 3,
   AppRoutes.notifikasi: 4,
   AppRoutes.profil: 5,
+  AppRoutes.adminReferrals: 6,
 };
 
 /// Route-route yang dapat diakses oleh publik/tamu tanpa login.
@@ -370,6 +373,7 @@ final GoRouter appRouter = GoRouter(
       AppRoutes.adminVerification,
       AppRoutes.adminResolution,
       AppRoutes.adminSystemSettings,
+      AppRoutes.adminReferrals,
     ];
     if (!isAdmin && adminOnlyRoutes.any((r) => _matchesRoute(currentPath, r))) {
       return AppRoutes.beranda;

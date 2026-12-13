@@ -13,7 +13,7 @@ use Illuminate\Notifications\Notifiable;
 use Tymon\JWTAuth\Contracts\JWTSubject;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 
-#[Fillable(['id', 'name', 'username', 'email', 'avatar_url', 'phone', 'role', 'sub_role', 'is_creator_approved', 'is_suspended', 'suspended_until', 'suspend_reason', 'is_verified', 'verification_type', 'verified_at', 'nik', 'full_name_ktp', 'ktp_photo_url', 'selfie_photo_url', 'nib_number', 'nib_file_url', 'company_legal_status', 'company_npwp', 'company_legal_doc_url', 'company_verified_at', 'company_rejection_reason', 'photography_gear', 'photography_niches', 'photography_service_areas', 'eo_event_types', 'eo_audience_scale', 'eo_service_areas', 'video_gear', 'video_capabilities', 'video_niches', 'video_service_areas', 'wo_styles', 'wo_guest_scale', 'wo_service_types', 'wo_service_areas', 'institution_level', 'institution_majors', 'institution_partnership_focus', 'institution_region', 'editor_software', 'editor_specialties', 'editor_turnaround_sla', 'editor_output_formats', 'max_work_capacity', 'balance', 'last_online', 'used_storage_bytes', 'public_key', 'performance_boost', 'email_verified_at', 'email_verification_code_hash', 'email_verification_expires_at', 'email_verification_attempts', 'two_factor_enabled', 'two_factor_confirmed_at'])]
+#[Fillable(['id', 'name', 'username', 'referral_code', 'referred_by_user_id', 'referred_at', 'institution_code', 'affiliated_institution_id', 'affiliated_at', 'email', 'avatar_url', 'phone', 'role', 'sub_role', 'is_creator_approved', 'is_suspended', 'suspended_until', 'suspend_reason', 'is_verified', 'verification_type', 'verified_at', 'nik', 'full_name_ktp', 'ktp_photo_url', 'selfie_photo_url', 'nib_number', 'nib_file_url', 'company_legal_status', 'company_npwp', 'company_legal_doc_url', 'company_verified_at', 'company_rejection_reason', 'photography_gear', 'photography_niches', 'photography_service_areas', 'eo_event_types', 'eo_audience_scale', 'eo_service_areas', 'video_gear', 'video_capabilities', 'video_niches', 'video_service_areas', 'wo_styles', 'wo_guest_scale', 'wo_service_types', 'wo_service_areas', 'institution_level', 'institution_majors', 'institution_partnership_focus', 'institution_region', 'editor_software', 'editor_specialties', 'editor_turnaround_sla', 'editor_output_formats', 'max_work_capacity', 'balance', 'last_online', 'used_storage_bytes', 'public_key', 'performance_boost', 'email_verified_at', 'email_verification_code_hash', 'email_verification_expires_at', 'email_verification_attempts', 'two_factor_enabled', 'two_factor_confirmed_at'])]
 #[Hidden(['remember_token', 'wallet_pin'])]
 class User extends Authenticatable implements JWTSubject
 {
@@ -30,6 +30,8 @@ class User extends Authenticatable implements JWTSubject
         return [
             'email_verified_at' => 'datetime',
             'email_verification_expires_at' => 'datetime',
+            'referred_at' => 'datetime',
+            'affiliated_at' => 'datetime',
             'verified_at' => 'datetime',
             'last_online' => 'datetime',
             'max_work_capacity' => 'integer',
@@ -116,6 +118,112 @@ class User extends Authenticatable implements JWTSubject
             || in_array($role, $keywords)
             || str_contains($this->username ?? '', 'institution')
             || str_contains($this->email ?? '', 'institution@');
+    }
+
+    /**
+     * Check if user is a government / public agency (instansi) entity account.
+     */
+    public function isGovernment(): bool
+    {
+        $rawSub = $this->sub_role;
+        $subRole = is_object($rawSub) && isset($rawSub->value)
+            ? strtolower(trim($rawSub->value))
+            : strtolower(trim((string) $rawSub));
+        $role = is_object($this->role) && isset($this->role->value)
+            ? strtolower(trim($this->role->value))
+            : strtolower(trim((string) $this->role));
+
+        $keywords = ['government', 'govt', 'pemerintah', 'instansi', 'dinas', 'bumn', 'kementerian'];
+        return in_array($subRole, $keywords)
+            || in_array($role, $keywords)
+            || str_contains(strtolower((string) ($this->username ?? '')), 'instansi')
+            || str_contains(strtolower((string) ($this->username ?? '')), 'pemerintah')
+            || str_starts_with(strtolower((string) ($this->email ?? '')), 'government@')
+            || str_starts_with(strtolower((string) ($this->email ?? '')), 'instansi@');
+    }
+
+    /**
+     * Check if user is an eligible organization (Institusi Pendidikan, Instansi Pemerintah, atau Corporate).
+     */
+    public function isOrganizationAccount(): bool
+    {
+        return $this->isInstitution() || $this->isGovernment() || $this->isCorporate();
+    }
+
+    /**
+     * Generate a cryptographically secure, human-readable unique code with given prefix.
+     */
+    public static function generateUniqueCode(string $column, string $prefix, int $randomLength = 7): string
+    {
+        $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        $maxIndex = strlen($alphabet) - 1;
+
+        for ($attempt = 0; $attempt < 20; $attempt++) {
+            $suffix = '';
+            for ($i = 0; $i < $randomLength; $i++) {
+                $suffix .= $alphabet[random_int(0, $maxIndex)];
+            }
+            $candidate = strtoupper($prefix) . '-' . $suffix;
+            if (!static::where($column, $candidate)->exists()) {
+                return $candidate;
+            }
+        }
+
+        return strtoupper($prefix) . '-' . strtoupper(bin2hex(random_bytes(4)));
+    }
+
+    /**
+     * Ensure the user has a unique referral code persisted in the database.
+     */
+    public function ensureReferralCode(): string
+    {
+        if (!empty($this->referral_code)) {
+            return (string) $this->referral_code;
+        }
+
+        $code = static::generateUniqueCode('referral_code', 'KRV', 7);
+        $this->referral_code = $code;
+        if ($this->exists) {
+            $this->saveQuietly();
+        }
+
+        return $code;
+    }
+
+    /**
+     * Ensure an institution/agency/corporate account has a unique institution code persisted in the database.
+     */
+    public function ensureInstitutionCode(): ?string
+    {
+        if (!$this->isOrganizationAccount()) {
+            return null;
+        }
+
+        if (!empty($this->institution_code)) {
+            return (string) $this->institution_code;
+        }
+
+        $prefix = $this->isInstitution() ? 'INST' : ($this->isGovernment() ? 'GOV' : 'ORG');
+        $code = static::generateUniqueCode('institution_code', $prefix, 7);
+        $this->institution_code = $code;
+        if ($this->exists) {
+            $this->saveQuietly();
+        }
+
+        return $code;
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (User $user) {
+            if (empty($user->referral_code)) {
+                $user->referral_code = static::generateUniqueCode('referral_code', 'KRV', 7);
+            }
+            if ($user->isOrganizationAccount() && empty($user->institution_code)) {
+                $prefix = $user->isInstitution() ? 'INST' : ($user->isGovernment() ? 'GOV' : 'ORG');
+                $user->institution_code = static::generateUniqueCode('institution_code', $prefix, 7);
+            }
+        });
     }
 
     public function getIsVerifiedAttribute($value): bool
@@ -358,5 +466,35 @@ class User extends Authenticatable implements JWTSubject
     public function opportunityReviewsGiven()
     {
         return $this->hasMany(OpportunityReview::class, 'reviewer_id');
+    }
+
+    public function referrer()
+    {
+        return $this->belongsTo(User::class, 'referred_by_user_id');
+    }
+
+    public function referrals()
+    {
+        return $this->hasMany(User::class, 'referred_by_user_id');
+    }
+
+    public function referralLogsGiven()
+    {
+        return $this->hasMany(ReferralLog::class, 'referrer_id');
+    }
+
+    public function referralLogReceived()
+    {
+        return $this->hasOne(ReferralLog::class, 'referred_user_id');
+    }
+
+    public function affiliatedInstitution()
+    {
+        return $this->belongsTo(User::class, 'affiliated_institution_id');
+    }
+
+    public function affiliatedMembers()
+    {
+        return $this->hasMany(User::class, 'affiliated_institution_id');
     }
 }

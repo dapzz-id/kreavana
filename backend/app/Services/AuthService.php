@@ -20,7 +20,37 @@ class AuthService implements AuthServiceInterface
             throw new \RuntimeException('Layanan Universal Identity belum dikonfigurasi pada sistem.');
         }
 
-        $regResult = UsersApiClient::register($data);
+        $referralCodeInput = isset($data['referral_code']) ? strtoupper(trim((string) $data['referral_code'])) : '';
+        $institutionCodeInput = isset($data['institution_code']) ? strtoupper(trim((string) $data['institution_code'])) : '';
+
+        $referrer = null;
+        if ($referralCodeInput !== '') {
+            $referrer = User::whereRaw('UPPER(referral_code) = ?', [$referralCodeInput])->first();
+            if (!$referrer) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'referral_code' => ['Kode referral tidak ditemukan. Periksa kembali kode yang Anda masukkan.'],
+                ]);
+            }
+        }
+
+        $affiliatedInstitution = null;
+        if ($institutionCodeInput !== '') {
+            $affiliatedInstitution = User::whereRaw('UPPER(institution_code) = ?', [$institutionCodeInput])->first();
+            if (!$affiliatedInstitution || !$affiliatedInstitution->isOrganizationAccount()) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'institution_code' => ['Kode instansi/institusi tidak ditemukan atau tidak valid.'],
+                ]);
+            }
+        }
+
+        $iamPayload = [
+            'name' => $data['name'],
+            'username' => $data['username'],
+            'email' => $data['email'],
+            'password' => $data['password'],
+        ];
+
+        $regResult = UsersApiClient::register($iamPayload);
         if ($regResult['success']) {
             $userApiData = $regResult['data']['user'] ?? [
                 'username' => $data['username'],
@@ -29,6 +59,41 @@ class AuthService implements AuthServiceInterface
             ];
             $userApiData['is_email_verified'] = $userApiData['is_email_verified'] ?? false;
             $user = UsersApiClient::syncShadowUser($userApiData);
+
+            // Ensure newly registered user has their own unique referral code
+            $user->ensureReferralCode();
+
+            DB::transaction(function () use ($user, $referrer, $affiliatedInstitution, $data) {
+                $updates = [];
+
+                // Record referral (prevent self-referral and duplicate logs)
+                if ($referrer && $referrer->id !== $user->id && $user->referred_by_user_id === null) {
+                    $updates['referred_by_user_id'] = $referrer->id;
+                    $updates['referred_at'] = now();
+
+                    \App\Models\ReferralLog::firstOrCreate(
+                        ['referred_user_id' => $user->id],
+                        [
+                            'referrer_id' => $referrer->id,
+                            'referral_code_used' => (string) $referrer->referral_code,
+                            'status' => 'recorded',
+                            'registered_ip' => isset($data['registered_ip']) ? substr((string) $data['registered_ip'], 0, 45) : null,
+                        ]
+                    );
+                }
+
+                // Link regular user/client to institution or agency (instansi)
+                if ($affiliatedInstitution && $affiliatedInstitution->id !== $user->id && $user->affiliated_institution_id === null) {
+                    $updates['affiliated_institution_id'] = $affiliatedInstitution->id;
+                    $updates['affiliated_at'] = now();
+                }
+
+                if (!empty($updates)) {
+                    $user->update($updates);
+                }
+            });
+
+            $user->refresh();
 
             if ($user->email_verified_at === null) {
                 $otp = $this->generateOtp();

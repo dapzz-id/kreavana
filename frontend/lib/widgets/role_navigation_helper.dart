@@ -744,6 +744,13 @@ class RoleNavigationHelper {
               icon: Icons.tune_rounded,
               label: 'Pengaturan Sistem',
             ),
+            const RoleMenuEntry(
+              routeKey: 'admin_referrals',
+              routePath: AppRoutes.adminReferrals,
+              mainNavIndex: 6,
+              icon: Icons.card_giftcard_rounded,
+              label: 'Catatan Referral',
+            ),
             RoleMenuEntry(
               routeKey: 'admin_notifications',
               routePath: AppRoutes.notifikasi,

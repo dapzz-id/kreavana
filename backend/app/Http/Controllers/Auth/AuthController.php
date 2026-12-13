@@ -29,11 +29,13 @@ class AuthController extends Controller
      */
     public function register(Request $request)
     {
-        $request->validate([
+        $validated = $request->validate([
             'name' => 'required|string|max:100',
             'username' => 'required|string|max:50|unique:users,username',
             'email' => 'required|string|email|max:150|unique:users,email',
             'password' => 'required|string|min:8',
+            'referral_code' => ['nullable', 'string', 'max:24', 'regex:/^[A-Za-z0-9\-_]+$/'],
+            'institution_code' => ['nullable', 'string', 'max:24', 'regex:/^[A-Za-z0-9\-_]+$/'],
         ], [
             'name.required' => 'Nama lengkap wajib diisi.',
             'username.required' => 'Username wajib diisi.',
@@ -43,13 +45,18 @@ class AuthController extends Controller
             'email.unique' => 'Alamat email ini sudah terdaftar. Silakan gunakan email lain atau masuk ke akun Anda.',
             'password.required' => 'Kata sandi wajib diisi.',
             'password.min' => 'Kata sandi minimal 8 karakter.',
+            'referral_code.regex' => 'Format kode referral tidak valid.',
+            'institution_code.regex' => 'Format kode instansi/institusi tidak valid.',
         ]);
 
         $user = $this->authService->register([
-            'name' => $request->name,
-            'username' => $request->username,
-            'email' => $request->email,
-            'password' => $request->password,
+            'name' => $validated['name'],
+            'username' => $validated['username'],
+            'email' => $validated['email'],
+            'password' => $validated['password'],
+            'referral_code' => $validated['referral_code'] ?? null,
+            'institution_code' => $validated['institution_code'] ?? null,
+            'registered_ip' => $request->ip(),
         ]);
 
         return response()->json([
@@ -57,6 +64,8 @@ class AuthController extends Controller
             'message' => 'Pendaftaran berhasil. Silakan verifikasi email Anda.',
             'data' => [
                 'email' => $user->email,
+                'referral_code' => $user->referral_code,
+                'affiliated_institution_id' => $user->affiliated_institution_id,
                 'requires_verification' => true,
             ],
         ], 201);

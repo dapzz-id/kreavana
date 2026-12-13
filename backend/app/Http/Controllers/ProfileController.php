@@ -59,10 +59,26 @@ class ProfileController extends Controller
             $effectiveVerifType = 'institution';
         }
 
+        $referralCode = $user->ensureReferralCode();
+        $institutionCode = $user->isOrganizationAccount() ? $user->ensureInstitutionCode() : null;
+        $affiliatedInst = $user->affiliated_institution_id
+            ? \App\Models\User::select(['id', 'name', 'username', 'avatar_url', 'institution_code'])->find($user->affiliated_institution_id)
+            : null;
+
         $data = [
             'id' => $user->id,
             'name' => $user->name,
             'username' => $user->username,
+            'referral_code' => $referralCode,
+            'institution_code' => $institutionCode,
+            'affiliated_institution_id' => $user->affiliated_institution_id,
+            'affiliated_institution' => $affiliatedInst ? [
+                'id' => $affiliatedInst->id,
+                'name' => $affiliatedInst->name,
+                'username' => $affiliatedInst->username,
+                'avatar_url' => $affiliatedInst->avatar_url,
+                'institution_code' => $affiliatedInst->institution_code,
+            ] : null,
             'email' => $user->email,
             'phone' => $user->phone,
             'role' => $user->role->value,
