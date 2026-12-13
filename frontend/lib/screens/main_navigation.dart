@@ -733,16 +733,6 @@ class _MainNavigationState extends State<MainNavigation> {
           isCollapsed: isCollapsed,
           isMobileDrawer: isMobileDrawer,
         ),
-      if (!isMobileDrawer)
-        _buildSidebarLink(
-          icon: Icons.workspace_premium_outlined,
-          label: 'Upgrade Plan / Paket',
-          onTap: () => UpgradePlanModal.show(context),
-          isDark: isDark,
-          isCollapsed: isCollapsed,
-          isSelected: false,
-          isMobileDrawer: isMobileDrawer,
-        ),
       _buildSidebarItem(
         icon: Icons.settings_outlined,
         activeIcon: Icons.settings,
@@ -917,16 +907,6 @@ class _MainNavigationState extends State<MainNavigation> {
           theme: theme,
           isDark: isDark,
           isCollapsed: isCollapsed,
-          isMobileDrawer: isMobileDrawer,
-        ),
-      if (!isMobileDrawer)
-        _buildSidebarLink(
-          icon: Icons.workspace_premium_outlined,
-          label: 'Upgrade Plan / Paket',
-          onTap: () => UpgradePlanModal.show(context),
-          isDark: isDark,
-          isCollapsed: isCollapsed,
-          isSelected: false,
           isMobileDrawer: isMobileDrawer,
         ),
       _buildSidebarItem(
@@ -1472,16 +1452,6 @@ class _MainNavigationState extends State<MainNavigation> {
             theme: theme,
             isDark: isDark,
             isCollapsed: isCollapsed,
-            isMobileDrawer: isMobileDrawer,
-          ),
-        if (!isMobileDrawer)
-          _buildSidebarLink(
-            icon: Icons.workspace_premium_outlined,
-            label: 'Upgrade Plan / Paket',
-            onTap: () => UpgradePlanModal.show(context),
-            isDark: isDark,
-            isCollapsed: isCollapsed,
-            isSelected: false,
             isMobileDrawer: isMobileDrawer,
           ),
         _buildSidebarItem(

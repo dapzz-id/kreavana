@@ -104,6 +104,15 @@ typedef RemoteProfileVerifyCallback = Future<({
   String? message,
 })> Function();
 
+typedef IsolatedSessionVerifyCallback = Future<({
+  bool valid,
+  bool isAuthFailure,
+  Map<String, dynamic>? userData,
+  String? accessToken,
+  String? refreshToken,
+  String? message,
+})> Function(String accessToken, String? refreshToken);
+
 /// Pengelola sesi Multi-Account (gaya ChatGPT, maksimal 2 akun aktif).
 ///
 /// Keamanan (OWASP MASVS-STORAGE & A01):
@@ -125,6 +134,7 @@ class MultiAccountService extends ChangeNotifier {
   SecureStorageService _secureStorage = SecureStorageService();
   RemoteLogoutCallback? _remoteLogoutOverride;
   RemoteProfileVerifyCallback? _remoteProfileVerifyOverride;
+  IsolatedSessionVerifyCallback? _isolatedSessionVerifyOverride;
   bool _skipBackgroundServices = false;
 
   final List<SavedAccount> _accounts = [];
@@ -158,11 +168,13 @@ class MultiAccountService extends ChangeNotifier {
     SecureStorageService? secureStorage,
     RemoteLogoutCallback? remoteLogout,
     RemoteProfileVerifyCallback? remoteProfileVerify,
+    IsolatedSessionVerifyCallback? isolatedSessionVerify,
     bool skipBackgroundServices = true,
   }) {
     if (secureStorage != null) _secureStorage = secureStorage;
     _remoteLogoutOverride = remoteLogout;
     _remoteProfileVerifyOverride = remoteProfileVerify;
+    _isolatedSessionVerifyOverride = isolatedSessionVerify;
     _skipBackgroundServices = skipBackgroundServices;
     _accounts.clear();
     _activeUserId = null;
@@ -334,13 +346,21 @@ class MultiAccountService extends ChangeNotifier {
   }
 
   /// Sinkronisasi token hasil rotasi dari [DioClient] ke slot akun aktif.
+  /// Memastikan token hasil refresh TIDAK PERNAH menimpa akun lain saat switch berlangsung.
   Future<void> syncActiveTokens({
     required String accessToken,
     String? refreshToken,
+    String? expectedUserId,
   }) async {
+    if (_isBusy) return;
     if (!_initialized) await initialize();
     final activeId = _activeUserId ?? currentUserNotifier.value?.id;
     if (activeId == null || activeId.isEmpty) return;
+    if (expectedUserId != null &&
+        expectedUserId.isNotEmpty &&
+        expectedUserId != activeId) {
+      return;
+    }
 
     final tokenVault = await _readTokenVault();
     final existing = tokenVault[activeId] is Map
@@ -421,27 +441,25 @@ class MultiAccountService extends ChangeNotifier {
         );
       }
 
-      // 1. Bersihkan seluruh state memori dari akun sebelumnya (zero leakage)
-      _stopActiveBackgroundServices();
-
-      // 2. Pasang token akun tujuan ke active slot untuk verifikasi live
-      await _secureStorage.clearTokens();
-      await _secureStorage.saveToken(targetAccess);
-      if (targetRefresh != null && targetRefresh.isNotEmpty) {
-        await _secureStorage.saveRefreshToken(targetRefresh);
-      }
-
-      // 3. Verifikasi sesi akun tujuan ke server (mendukung auto-refresh JWT via DioClient)
-      final verifyResult = await _verifyActiveSessionLive();
+      // 1. Verifikasi sesi akun tujuan secara TERISOLASI sebelum menyentuh
+      //    _secureStorage global atau menghentikan sesi akun aktif saat ini.
+      //    Mencegah race condition & korupsi token vault saat auto-refresh.
+      final verifyResult = await _verifyTargetSessionIsolated(
+        targetAccess: targetAccess,
+        targetRefresh: targetRefresh,
+        prevAccessToken: prevAccessToken,
+        prevRefreshToken: prevRefreshToken,
+      );
 
       if (!verifyResult.valid) {
         if (verifyResult.isAuthFailure) {
-          // Sesi akun tujuan dicabut/expired/suspended → hapus slot mati
+          // Sesi akun tujuan dicabut/expired/suspended → hapus slot mati saja
           await _removeAccountLocally(targetUserId);
         }
 
-        // Rollback ke akun sebelumnya jika masih ada & valid
-        if (prevActiveId != null &&
+        // Pastikan sesi akun sebelumnya tetap utuh jika sempat disentuh oleh legacy test override
+        if (_remoteProfileVerifyOverride != null &&
+            prevActiveId != null &&
             prevActiveId != targetUserId &&
             containsUser(prevActiveId) &&
             prevAccessToken != null &&
@@ -455,21 +473,36 @@ class MultiAccountService extends ChangeNotifier {
           if (prevUser != null) {
             authSignedOutNotifier.value = false;
             currentUserNotifier.value = prevUser;
-            _startActiveBackgroundServices(prevUser, prevAccessToken);
           }
         }
 
         return AccountSwitchResult(
           success: false,
-          message: verifyResult.message ??
-              'Sesi akun ini telah berakhir. Silakan login kembali.',
+          message: _friendlySwitchErrorMessage(
+            verifyResult.message,
+            isAuthFailure: verifyResult.isAuthFailure,
+          ),
           removedInvalidAccount: verifyResult.isAuthFailure,
         );
       }
 
-      // 4. Sukses: simpan profil terbaru + token terbaru (jika sempat di-rotate saat verify)
-      final latestAccess = await _secureStorage.getToken() ?? targetAccess;
-      final latestRefresh = await _secureStorage.getRefreshToken() ?? targetRefresh;
+      // 2. Akun tujuan terverifikasi valid → hentikan layanan akun lama & lakukan swap atomik
+      _stopActiveBackgroundServices();
+
+      final latestAccess =
+          (verifyResult.accessToken != null && verifyResult.accessToken!.isNotEmpty)
+              ? verifyResult.accessToken!
+              : targetAccess;
+      final latestRefresh =
+          (verifyResult.refreshToken != null && verifyResult.refreshToken!.isNotEmpty)
+              ? verifyResult.refreshToken
+              : targetRefresh;
+
+      await _secureStorage.clearTokens();
+      await _secureStorage.saveToken(latestAccess);
+      if (latestRefresh != null && latestRefresh.isNotEmpty) {
+        await _secureStorage.saveRefreshToken(latestRefresh);
+      }
 
       final existingTarget = _accounts.firstWhere((a) => a.userId == targetUserId);
       final freshMap = verifyResult.userData != null
@@ -705,96 +738,225 @@ class MultiAccountService extends ChangeNotifier {
     }
   }
 
+  String _friendlySwitchErrorMessage(
+    String? rawMessage, {
+    required bool isAuthFailure,
+  }) {
+    final trimmed = (rawMessage ?? '').trim();
+    final lower = trimmed.toLowerCase();
+    if (trimmed.isEmpty ||
+        lower == 'unauthorized' ||
+        lower == 'unauthenticated' ||
+        lower == 'unauthenticated.') {
+      return isAuthFailure
+          ? 'Sesi akun ini telah berakhir atau keluar dari perangkat lain. Silakan login kembali.'
+          : 'Gagal terhubung ke server saat beralih akun.';
+    }
+    return trimmed;
+  }
+
+  /// Memverifikasi & merotasi token akun tujuan memakai isolated Dio instance
+  /// tanpa menyentuh _secureStorage global atau cookie akun lain.
   Future<({
     bool valid,
     bool isAuthFailure,
     Map<String, dynamic>? userData,
+    String? accessToken,
+    String? refreshToken,
     String? message,
-  })> _verifyActiveSessionLive() async {
-    if (_remoteProfileVerifyOverride != null) {
-      return await _remoteProfileVerifyOverride!();
+  })> _verifyTargetSessionIsolated({
+    required String targetAccess,
+    String? targetRefresh,
+    String? prevAccessToken,
+    String? prevRefreshToken,
+  }) async {
+    if (_isolatedSessionVerifyOverride != null) {
+      return await _isolatedSessionVerifyOverride!(targetAccess, targetRefresh);
     }
 
-    final dio = DioClient.instance.dio;
-    final opts = Options(extra: const {'suppress_auto_logout_on_401': true});
-
-    try {
-      final res = await dio.get('/profile/identity', options: opts);
-      final body = res.data;
-      if (body is Map && body['status'] == true && body['data'] is Map) {
-        return (
-          valid: true,
-          isAuthFailure: false,
-          userData: Map<String, dynamic>.from(body['data'] as Map),
-          message: null,
-        );
+    if (_remoteProfileVerifyOverride != null) {
+      // Kompatibilitas dengan legacy unit test callback yang membaca fakeStorage.getToken()
+      await _secureStorage.clearTokens();
+      await _secureStorage.saveToken(targetAccess);
+      if (targetRefresh != null && targetRefresh.isNotEmpty) {
+        await _secureStorage.saveRefreshToken(targetRefresh);
       }
-    } on DioException catch (e) {
-      final code = e.response?.statusCode ?? 0;
-      if (code == 401 || code == 403) {
+      final res = await _remoteProfileVerifyOverride!();
+      return (
+        valid: res.valid,
+        isAuthFailure: res.isAuthFailure,
+        userData: res.userData,
+        accessToken: await _secureStorage.getToken() ?? targetAccess,
+        refreshToken: await _secureStorage.getRefreshToken() ?? targetRefresh,
+        message: res.message,
+      );
+    }
+
+    var workingAccess = targetAccess;
+    var workingRefresh = targetRefresh;
+
+    Future<({
+      bool valid,
+      bool isAuthFailure,
+      int statusCode,
+      Map<String, dynamic>? userData,
+      String? message,
+    })> probeProfile(String bearerToken) async {
+      final isolatedDio = Dio(
+        BaseOptions(
+          baseUrl: DioClient.baseUrl,
+          connectTimeout: const Duration(seconds: 15),
+          receiveTimeout: const Duration(seconds: 15),
+          extra: const {'withCredentials': false},
+          headers: {
+            'Accept': 'application/json',
+            'ngrok-skip-browser-warning': 'true',
+            'X-Client-Type': 'mobile',
+            'Authorization': 'Bearer $bearerToken',
+            if (EncryptionService().deviceId != null)
+              'X-Device-ID': EncryptionService().deviceId,
+          },
+        ),
+      );
+
+      try {
+        final res = await isolatedDio.get('/profile/identity');
+        final body = res.data;
+        if (body is Map && body['status'] == true && body['data'] is Map) {
+          return (
+            valid: true,
+            isAuthFailure: false,
+            statusCode: 200,
+            userData: Map<String, dynamic>.from(body['data'] as Map),
+            message: null,
+          );
+        }
+      } on DioException catch (e) {
+        final code = e.response?.statusCode ?? 0;
+        if (code == 401 || code == 403) {
+          final msg = e.response?.data is Map
+              ? e.response?.data['message']?.toString()
+              : null;
+          return (
+            valid: false,
+            isAuthFailure: true,
+            statusCode: code,
+            userData: null,
+            message: msg,
+          );
+        }
+        if (e.response == null) {
+          return (
+            valid: false,
+            isAuthFailure: false,
+            statusCode: 0,
+            userData: null,
+            message: 'Gagal terhubung ke server saat beralih akun.',
+          );
+        }
+      } catch (_) {}
+
+      try {
+        final meRes = await isolatedDio.get('/auth/me');
+        final body = meRes.data;
+        if (body is Map && body['status'] == true && body['data'] is Map) {
+          final data = body['data'] as Map;
+          final userMap = data['user'] is Map
+              ? Map<String, dynamic>.from(data['user'] as Map)
+              : Map<String, dynamic>.from(data);
+          return (
+            valid: true,
+            isAuthFailure: false,
+            statusCode: 200,
+            userData: userMap,
+            message: null,
+          );
+        }
+        return (
+          valid: false,
+          isAuthFailure: false,
+          statusCode: meRes.statusCode ?? 0,
+          userData: null,
+          message: body is Map ? body['message']?.toString() : null,
+        );
+      } on DioException catch (e) {
+        final code = e.response?.statusCode ?? 0;
         final msg = e.response?.data is Map
             ? e.response?.data['message']?.toString()
             : null;
         return (
           valid: false,
-          isAuthFailure: true,
+          isAuthFailure: code == 401 || code == 403,
+          statusCode: code,
           userData: null,
-          message: msg ?? 'Sesi akun ini telah berakhir atau ditangguhkan.',
+          message: msg,
         );
-      }
-      if (e.response == null) {
+      } catch (_) {
         return (
           valid: false,
           isAuthFailure: false,
+          statusCode: 0,
           userData: null,
           message: 'Gagal terhubung ke server saat beralih akun.',
         );
       }
-    } catch (_) {}
-
-    try {
-      final meRes = await dio.get('/auth/me', options: opts);
-      final body = meRes.data;
-      if (body is Map && body['status'] == true && body['data'] is Map) {
-        final data = body['data'] as Map;
-        final userMap = data['user'] is Map
-            ? Map<String, dynamic>.from(data['user'] as Map)
-            : Map<String, dynamic>.from(data);
-        return (
-          valid: true,
-          isAuthFailure: false,
-          userData: userMap,
-          message: null,
-        );
-      }
-      return (
-        valid: false,
-        isAuthFailure: false,
-        userData: null,
-        message: body is Map ? body['message']?.toString() : null,
-      );
-    } on DioException catch (e) {
-      final code = e.response?.statusCode ?? 0;
-      final msg = e.response?.data is Map
-          ? e.response?.data['message']?.toString()
-          : null;
-      return (
-        valid: false,
-        isAuthFailure: code == 401 || code == 403,
-        userData: null,
-        message: msg ??
-            (code == 401 || code == 403
-                ? 'Sesi akun ini telah berakhir. Silakan login kembali.'
-                : 'Gagal terhubung ke server saat beralih akun.'),
-      );
-    } catch (_) {
-      return (
-        valid: false,
-        isAuthFailure: false,
-        userData: null,
-        message: 'Gagal terhubung ke server saat beralih akun.',
-      );
     }
+
+    var probe = await probeProfile(workingAccess);
+
+    // Jika access token akun tujuan expired (401) dan kita punya refresh token,
+    // lakukan refresh terisolasi khusus akun tujuan tanpa menyentuh cookie/akun aktif.
+    if (!probe.valid &&
+        probe.statusCode == 401 &&
+        workingRefresh != null &&
+        workingRefresh.isNotEmpty) {
+      try {
+        final refreshDio = Dio(
+          BaseOptions(
+            baseUrl: DioClient.baseUrl,
+            connectTimeout: const Duration(seconds: 15),
+            receiveTimeout: const Duration(seconds: 15),
+            extra: const {'withCredentials': false},
+            headers: const {
+              'Accept': 'application/json',
+              'ngrok-skip-browser-warning': 'true',
+              'X-Client-Type': 'mobile',
+            },
+          ),
+        );
+        final refreshRes = await refreshDio.post(
+          '/auth/refresh',
+          data: {'refresh_token': workingRefresh},
+        );
+        final rBody = refreshRes.data;
+        if (refreshRes.statusCode == 200 &&
+            rBody is Map &&
+            rBody['status'] == true &&
+            rBody['data'] is Map) {
+          final rData = rBody['data'] as Map;
+          final rotatedAccess = rData['access_token']?.toString();
+          final rotatedRefresh = rData['refresh_token']?.toString();
+          if (rotatedAccess != null && rotatedAccess.isNotEmpty) {
+            workingAccess = rotatedAccess;
+            if (rotatedRefresh != null && rotatedRefresh.isNotEmpty) {
+              workingRefresh = rotatedRefresh;
+            }
+            probe = await probeProfile(workingAccess);
+          }
+        }
+      } catch (_) {
+        // Biarkan probe 401 asli yang dikembalikan
+      }
+    }
+
+    return (
+      valid: probe.valid,
+      isAuthFailure: probe.isAuthFailure,
+      userData: probe.userData,
+      accessToken: workingAccess,
+      refreshToken: workingRefresh,
+      message: probe.message,
+    );
   }
 
   void _stopActiveBackgroundServices() {

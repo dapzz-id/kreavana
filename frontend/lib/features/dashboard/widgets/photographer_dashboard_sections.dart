@@ -462,6 +462,9 @@ class _PhotographerShootsAndPipelineSectionState
                 onPressed: _activeTab == 0
                     ? widget.onManageSchedule
                     : widget.onOpenProjects,
+                style: TextButton.styleFrom(
+                  foregroundColor: PhotographerDesignTokens.accentFor(isDark),
+                ),
                 icon: Icon(
                   _activeTab == 0
                       ? Icons.event_note_rounded
@@ -900,6 +903,10 @@ class PhotographerPortfolioShowcaseSection extends StatelessWidget {
                 children: [
                   TextButton(
                     onPressed: onOpenGallery,
+                    style: TextButton.styleFrom(
+                      foregroundColor:
+                          PhotographerDesignTokens.accentFor(isDark),
+                    ),
                     child: const Text('Lihat Galeri'),
                   ),
                   const SizedBox(width: 4),
@@ -1112,6 +1119,13 @@ class PhotographerOpportunitiesSection extends StatelessWidget {
                 children: [
                   OutlinedButton.icon(
                     onPressed: onOpenMap,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor:
+                          PhotographerDesignTokens.accentFor(isDark),
+                      side: BorderSide(
+                        color: PhotographerDesignTokens.cardBorder(isDark),
+                      ),
+                    ),
                     icon: const Icon(Icons.map_outlined, size: 15),
                     label: const Text('Peta Lokasi',
                         style: TextStyle(fontSize: 12)),
@@ -1119,6 +1133,10 @@ class PhotographerOpportunitiesSection extends StatelessWidget {
                   const SizedBox(width: 6),
                   TextButton(
                     onPressed: onViewAll,
+                    style: TextButton.styleFrom(
+                      foregroundColor:
+                          PhotographerDesignTokens.accentFor(isDark),
+                    ),
                     child: const Text('Lihat Semua'),
                   ),
                 ],
@@ -1195,12 +1213,13 @@ class PhotographerOpportunitiesSection extends StatelessWidget {
   }
 }
 
-/// 6. Right Studio Sidebar Panel: Gear & Niches, Cloud Storage Meter, Quick Actions, Reputation.
+/// 6. Right Studio Sidebar Panel: Profile Completeness, Gear & Niches, Cloud Storage Meter, Quick Actions, Reputation.
 class PhotographerRightSidebarPanel extends StatelessWidget {
   final UserModel user;
   final bool isDark;
   final Map<String, dynamic> summary;
   final Map<String, dynamic> studioProfile;
+  final VoidCallback onViewProfile;
   final VoidCallback onStudioProfileUpdated;
   final VoidCallback onOpenStorage;
   final void Function(String actionKey) onTapQuickAction;
@@ -1211,6 +1230,7 @@ class PhotographerRightSidebarPanel extends StatelessWidget {
     required this.isDark,
     required this.summary,
     required this.studioProfile,
+    required this.onViewProfile,
     required this.onStudioProfileUpdated,
     required this.onOpenStorage,
     required this.onTapQuickAction,
@@ -1218,6 +1238,9 @@ class PhotographerRightSidebarPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final accent = PhotographerDesignTokens.accentFor(isDark);
+    final completeness = ProfileCompleteness.calculate(user);
+
     final gear = ((studioProfile['photography_gear'] as List?) ?? const [])
         .map((e) => e.toString())
         .toList();
@@ -1244,7 +1267,133 @@ class PhotographerRightSidebarPanel extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // A. Profile & Gear / Niche Card
+        // 1. Kartu Profil & Bar Progress Kelengkapan Profil (Konsisten Lintas Role)
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: PhotographerDesignTokens.cardDecoration(isDark),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  CircleAvatar(
+                    radius: 22,
+                    backgroundColor: accent.withValues(alpha: isDark ? 0.2 : 0.12),
+                    backgroundImage: user.avatarUrl?.isNotEmpty == true
+                        ? CachedNetworkImageProvider(
+                            ApiService.resolveAssetUrl(user.avatarUrl!),
+                          )
+                        : null,
+                    child: user.avatarUrl?.isNotEmpty != true
+                        ? Icon(Icons.person_rounded, color: accent, size: 22)
+                        : null,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          user.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: PhotographerDesignTokens.headingStyle(
+                            isDark,
+                            size: 14,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Fotografer',
+                          style: PhotographerDesignTokens.bodyStyle(
+                            isDark,
+                            size: 11.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: onViewProfile,
+                    style: TextButton.styleFrom(
+                      foregroundColor: accent,
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: const Text(
+                      'Profil',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Kelengkapan profil',
+                    style: PhotographerDesignTokens.bodyStyle(
+                      isDark,
+                      size: 11.5,
+                    ),
+                  ),
+                  Text(
+                    '${completeness.percentage}%',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w800,
+                      color: accent,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: LinearProgressIndicator(
+                  value: (completeness.percentage / 100.0).clamp(0.0, 1.0),
+                  minHeight: 6,
+                  backgroundColor: PhotographerDesignTokens.cardBorder(isDark),
+                  valueColor: AlwaysStoppedAnimation<Color>(accent),
+                ),
+              ),
+              const SizedBox(height: 14),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton(
+                  onPressed: () => ProfileCompleteness.showChecklistModal(
+                    context,
+                    user,
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: accent,
+                    side: BorderSide(
+                      color: PhotographerDesignTokens.cardBorder(isDark),
+                    ),
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(
+                        PhotographerDesignTokens.radiusControl,
+                      ),
+                    ),
+                  ),
+                  child: const Text(
+                    'Lengkapi Profil',
+                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        // 2. Kartu Gear & Spesialisasi Foto (Murni Identitas Teknis Fotografer)
         Container(
           padding: const EdgeInsets.all(16),
           decoration: PhotographerDesignTokens.cardDecoration(isDark),
@@ -1263,11 +1412,18 @@ class PhotographerRightSidebarPanel extends StatelessWidget {
                     onPressed: () =>
                         _showEditStudioDialog(context, gear, niches, areas),
                     style: TextButton.styleFrom(
+                      foregroundColor: accent,
                       padding: const EdgeInsets.symmetric(horizontal: 8),
                       minimumSize: Size.zero,
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
-                    child: const Text('Edit', style: TextStyle(fontSize: 12)),
+                    child: const Text(
+                      'Edit',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -1276,41 +1432,28 @@ class PhotographerRightSidebarPanel extends StatelessWidget {
                 title: 'Niche Fotografi',
                 items: niches,
                 emptyLabel: 'Belum diatur (misal: Wedding, Produk, Wisuda)',
-                color: PhotographerDesignTokens.accentFor(isDark),
+                color: accent,
               ),
               const SizedBox(height: 10),
               _chipSection(
                 title: 'Kamera & Gear Utama',
                 items: gear,
                 emptyLabel: 'Belum diisi (misal: Sony A7IV, 85mm f/1.4)',
-                color: PhotographerDesignTokens.accentFor(isDark),
+                color: accent,
               ),
               const SizedBox(height: 10),
               _chipSection(
                 title: 'Cakupan Area',
                 items: areas,
                 emptyLabel: 'Belum diatur (misal: Jabodetabek, Bandung)',
-                color: PhotographerDesignTokens.accentFor(isDark),
-              ),
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                onPressed: () => ProfileCompleteness.showChecklistModal(
-                  context,
-                  user,
-                ),
-                icon: const Icon(Icons.checklist_rounded, size: 16),
-                label: const Text('Cek Kelengkapan Profil',
-                    style: TextStyle(fontSize: 12)),
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(double.infinity, 36),
-                ),
+                color: accent,
               ),
             ],
           ),
         ),
         const SizedBox(height: 16),
 
-        // B. Cloud Storage Quota Meter (Critical for Hi-Res Photographers)
+        // 3. Cloud Storage Quota Meter (Critical for Hi-Res Photographers)
         Container(
           padding: const EdgeInsets.all(16),
           decoration: PhotographerDesignTokens.cardDecoration(isDark),
@@ -1322,10 +1465,10 @@ class PhotographerRightSidebarPanel extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.cloud_done_outlined,
                         size: 18,
-                        color: PhotographerDesignTokens.statusSuccess,
+                        color: accent,
                       ),
                       const SizedBox(width: 8),
                       Text(
@@ -1342,7 +1485,7 @@ class PhotographerRightSidebarPanel extends StatelessWidget {
                       fontWeight: FontWeight.w800,
                       color: pct >= 85
                           ? PhotographerDesignTokens.statusDanger
-                          : PhotographerDesignTokens.primaryAccent,
+                          : accent,
                     ),
                   ),
                 ],
@@ -1357,7 +1500,7 @@ class PhotographerRightSidebarPanel extends StatelessWidget {
                   valueColor: AlwaysStoppedAnimation<Color>(
                     pct >= 85
                         ? PhotographerDesignTokens.statusDanger
-                        : PhotographerDesignTokens.primaryAccent,
+                        : accent,
                   ),
                 ),
               ),
@@ -1371,8 +1514,12 @@ class PhotographerRightSidebarPanel extends StatelessWidget {
                 onPressed: onOpenStorage,
                 icon: const Icon(Icons.folder_open_rounded, size: 15),
                 label: const Text('Kelola File & Cache',
-                    style: TextStyle(fontSize: 12)),
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
                 style: OutlinedButton.styleFrom(
+                  foregroundColor: accent,
+                  side: BorderSide(
+                    color: PhotographerDesignTokens.cardBorder(isDark),
+                  ),
                   minimumSize: const Size(double.infinity, 36),
                 ),
               ),

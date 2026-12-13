@@ -216,7 +216,7 @@ class CreatorSidebarMenus {
           ),
           CreatorSidebarMenuEntry(
             icon: Icons.calendar_today_outlined,
-            label: 'Booking & Jadwal',
+            label: 'Booking Sesi',
             serviceKey: 'foto_booking',
           ),
           CreatorSidebarMenuEntry(

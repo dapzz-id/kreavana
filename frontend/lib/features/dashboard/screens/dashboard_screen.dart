@@ -8982,6 +8982,7 @@ class _DashboardScreenState extends State<DashboardScreen>
           isDark: isDark,
           summary: photoSummary,
           studioProfile: studioProfile,
+          onViewProfile: () => context.go(AppRoutes.profil),
           onStudioProfileUpdated: _loadDashboardData,
           onOpenStorage: () => handlePhotoAction('penyimpanan'),
           onTapQuickAction: handlePhotoAction,
