@@ -66,6 +66,7 @@ class CreatorServiceItem {
   final List<Color>? gradient;
   final String? id;
   final String? thumbnailUrl;
+  final Map<String, dynamic>? packageSpecs;
 
   const CreatorServiceItem({
     required this.title,
@@ -77,6 +78,7 @@ class CreatorServiceItem {
     this.gradient,
     this.id,
     this.thumbnailUrl,
+    this.packageSpecs,
   });
 
   Map<String, dynamic> toJson() => {
@@ -93,6 +95,7 @@ class CreatorServiceItem {
         ?.map((c) => '#${c.toARGB32().toRadixString(16).padLeft(8, '0')}')
         .toList(),
     'thumbnailUrl': thumbnailUrl,
+    'packageSpecs': packageSpecs,
   };
 
   static CreatorServiceItem fromJson(Map<String, dynamic> j) {
@@ -1729,6 +1732,9 @@ class _CreatorServiceScreenState extends State<CreatorServiceScreen>
           value: 'Rp $priceText',
           active: status == 'active',
           thumbnailUrl: json['thumbnail_url']?.toString(),
+          packageSpecs: json['package_specs'] is Map
+              ? Map<String, dynamic>.from(json['package_specs'] as Map)
+              : null,
         );
       }).toList();
 
@@ -1757,7 +1763,11 @@ class _CreatorServiceScreenState extends State<CreatorServiceScreen>
       'category': 'creator_package',
       'package_type': widget.serviceKey,
       'price': price,
-      'duration_info': '',
+      'duration_info': item.packageSpecs?['duration_hours'] != null
+          ? '${item.packageSpecs!['duration_hours']} jam'
+          : '',
+      if (item.packageSpecs != null && item.packageSpecs!.isNotEmpty)
+        'package_specs': jsonEncode(item.packageSpecs),
     };
     if (thumbnail != null && thumbnailBytes != null) {
       map['thumbnail'] = MultipartFile.fromBytes(
@@ -7617,6 +7627,11 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet>
   String _formDesc = '';
   String _formTag = '';
   String _formPrice = '';
+  int _photoDurationHours = 4;
+  int _photoEditedCount = 50;
+  int _photoDeliveryDays = 5;
+  bool _photoIncludesRaw = false;
+  bool _photoIncludesAlbum = false;
   IconData? _formIcon;
   PlatformFile? _formThumbnailFile;
   Uint8List? _formThumbnailBytes;
@@ -10867,6 +10882,15 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet>
                                                                        null
                                                                    ? 'data:image/png;base64,${base64Encode(_formThumbnailBytes!)}'
                                                                    : null);
+                                                       final photoSpecs = widget.data.key == 'foto_paket'
+                                                           ? <String, dynamic>{
+                                                               'duration_hours': _photoDurationHours,
+                                                               'edited_photos_count': _photoEditedCount,
+                                                               'delivery_days': _photoDeliveryDays,
+                                                               'includes_raw': _photoIncludesRaw,
+                                                               'includes_print_album': _photoIncludesAlbum,
+                                                             }
+                                                           : null;
                                                        final newItem =
                                                            CreatorServiceItem(
                                                              title: finalName,
@@ -10880,6 +10904,7 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet>
                                                                  finalGrad,
                                                              thumbnailUrl:
                                                                  effectiveThumbUrl,
+                                                             packageSpecs: photoSpecs,
                                                            );
                                                       if (widget
                                                               .onSubmitCreatorPackage !=
@@ -11605,45 +11630,14 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet>
                         (
                           'PIC / Kontak',
                           Icons.contact_phone_outlined,
-                          switch (item?.id) {
-                            '01a0d6c1-64d5-7196-9c3c-af3580eccef5' =>
-                              'Aditya Pratama (Sound Lead)',
-                            '01a0d6c1-636e-71dd-beb6-a4210fb07ffb' =>
-                              'Kevin Jonathan (Stage & LED Lead)',
-                            '01a0d6c1-620b-70c9-a2c7-ba80501c8f12' =>
-                              'Sarah Putri (Catering & F&B Lead)',
-                            '01a0d6c1-60a3-727c-b1da-3c7be8aad5bd' =>
-                              'Dimas Arya (Broadcast Lead)',
-                            _ => 'PIC Vendor Rekanan',
-                          },
+                          user.phone ?? '-',
                           '',
                         ),
-                        (
-                          'Terakhir Diperbarui',
-                          Icons.update_outlined,
-                          '${updatedDate.day} ${_monthId(updatedDate.month)} ${updatedDate.year}',
-                          '',
-                        ),
-                      ]
-                    : widget.data.key == 'eo_jadwal'
-                        ? <(String, IconData, String, String)>[
-                            (
-                              'Nama Acara',
-                              Icons.festival_outlined,
-                              item?.title ?? '-',
-                              '',
-                            ),
-                            (
-                              'Status Jadwal',
-                              Icons.event_available_outlined,
-                              item?.tag ?? 'Terjadwal',
-                              '',
-                            ),
                             (
                               'Estimasi Anggaran',
                               Icons.account_balance_wallet_outlined,
                               item?.value ?? '-',
-                              '',
+                          user.phone ?? '-',
                             ),
                             (
                               'Penyelenggara',
@@ -11912,7 +11906,145 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet>
         const SizedBox(height: 12),
         for (var i = 0; i < detailValues.length; i++)
           _buildDetailItem(detailValues[i], i, isDark, isNew),
+        if (widget.data.key == 'foto_paket') ...[
+          const SizedBox(height: 14),
+          _buildPhotoPackageSpecsSection(isDark, isNew),
+        ],
       ],
+    );
+  }
+
+  Widget _buildPhotoPackageSpecsSection(bool isDark, bool isNew) {
+    final specs = isNew
+        ? <String, dynamic>{
+            'duration_hours': _photoDurationHours,
+            'edited_photos_count': _photoEditedCount,
+            'delivery_days': _photoDeliveryDays,
+            'includes_raw': _photoIncludesRaw,
+            'includes_print_album': _photoIncludesAlbum,
+          }
+        : widget.item?.packageSpecs;
+
+    if (!isNew && (specs == null || specs.isEmpty)) {
+      return const SizedBox.shrink();
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: isDark
+            ? const Color(0xFF181528)
+            : const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: _roleAccentColor.withValues(alpha: 0.25),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.camera_alt_outlined, size: 16, color: _roleAccentColor),
+              const SizedBox(width: 6),
+              Text(
+                'Spesifikasi Paket Fotografi',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w800,
+                  color: isDark ? Colors.white : AppTheme.textDark,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (isNew) ...[
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                DropdownButton<int>(
+                  value: _photoDurationHours,
+                  underline: const SizedBox.shrink(),
+                  items: const [2, 4, 6, 8, 12]
+                      .map((h) => DropdownMenuItem(
+                            value: h,
+                            child: Text('Durasi: $h jam', style: const TextStyle(fontSize: 12)),
+                          ))
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) setState(() => _photoDurationHours = v);
+                  },
+                ),
+                DropdownButton<int>(
+                  value: _photoEditedCount,
+                  underline: const SizedBox.shrink(),
+                  items: const [20, 30, 50, 100, 200]
+                      .map((c) => DropdownMenuItem(
+                            value: c,
+                            child: Text('$c foto edit', style: const TextStyle(fontSize: 12)),
+                          ))
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) setState(() => _photoEditedCount = v);
+                  },
+                ),
+                DropdownButton<int>(
+                  value: _photoDeliveryDays,
+                  underline: const SizedBox.shrink(),
+                  items: const [1, 3, 5, 7, 14]
+                      .map((d) => DropdownMenuItem(
+                            value: d,
+                            child: Text('Kirim: H+$d', style: const TextStyle(fontSize: 12)),
+                          ))
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) setState(() => _photoDeliveryDays = v);
+                  },
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                FilterChip(
+                  label: const Text('Termasuk File RAW', style: TextStyle(fontSize: 11.5)),
+                  selected: _photoIncludesRaw,
+                  onSelected: (v) => setState(() => _photoIncludesRaw = v),
+                ),
+                FilterChip(
+                  label: const Text('Cetak Album', style: TextStyle(fontSize: 11.5)),
+                  selected: _photoIncludesAlbum,
+                  onSelected: (v) => setState(() => _photoIncludesAlbum = v),
+                ),
+              ],
+            ),
+          ] else ...[
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                if (specs!['duration_hours'] != null)
+                  Chip(label: Text('${specs['duration_hours']} jam sesi', style: const TextStyle(fontSize: 11))),
+                if (specs['edited_photos_count'] != null)
+                  Chip(label: Text('${specs['edited_photos_count']} foto edit', style: const TextStyle(fontSize: 11))),
+                if (specs['delivery_days'] != null)
+                  Chip(label: Text('SLA H+${specs['delivery_days']}', style: const TextStyle(fontSize: 11))),
+                Chip(
+                  label: Text(
+                    specs['includes_raw'] == true ? 'Include RAW' : 'Tanpa RAW',
+                    style: const TextStyle(fontSize: 11),
+                  ),
+                ),
+                if (specs['includes_print_album'] == true)
+                  const Chip(label: Text('Termasuk Album Cetak', style: TextStyle(fontSize: 11))),
+              ],
+            ),
+          ],
+        ],
+      ),
     );
   }
 

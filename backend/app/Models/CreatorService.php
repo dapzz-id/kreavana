@@ -25,11 +25,13 @@ class CreatorService extends Model
         'review_note',
         'thumbnail_url',
         'package_type',
+        'package_specs',
     ];
 
     protected $casts = [
         'price' => 'decimal:2',
         'reviewed_at' => 'datetime',
+        'package_specs' => 'array',
     ];
 
     public function creator(): BelongsTo
