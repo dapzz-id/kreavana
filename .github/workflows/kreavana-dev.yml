@@ -404,6 +404,7 @@ jobs:
             -o ServerAliveInterval=15
             -o ServerAliveCountMax=6
             -o TCPKeepAlive=yes
+            -o IPQoS=none
           )
 
           echo "============================================================"
