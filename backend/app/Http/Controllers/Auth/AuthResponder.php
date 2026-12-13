@@ -84,6 +84,14 @@ trait AuthResponder
             }
         }
 
+        $referralCode = $user ? $user->ensureReferralCode() : null;
+        $institutionCode = ($user && ($user->isInstitutionOrAgency() || $isInst))
+            ? ($user->institution_code ?: $user->ensureInstitutionCode())
+            : null;
+        $affiliatedInst = ($user && $user->affiliated_institution_id)
+            ? User::select(['id', 'name', 'username', 'avatar_url', 'institution_code'])->find($user->affiliated_institution_id)
+            : null;
+
         $data = [
             'access_token' => $token,
             'token_type' => 'bearer',
@@ -92,6 +100,16 @@ trait AuthResponder
                 'id' => $user->id,
                 'name' => $user->name,
                 'username' => $user->username,
+                'referral_code' => $referralCode,
+                'institution_code' => $institutionCode,
+                'affiliated_institution_id' => $user->affiliated_institution_id,
+                'affiliated_institution' => $affiliatedInst ? [
+                    'id' => $affiliatedInst->id,
+                    'name' => $affiliatedInst->name,
+                    'username' => $affiliatedInst->username,
+                    'avatar_url' => $affiliatedInst->avatar_url,
+                    'institution_code' => $affiliatedInst->institution_code,
+                ] : null,
                 'email' => $user->email,
                 'phone' => $user->phone,
                 'role' => $user->role->value,

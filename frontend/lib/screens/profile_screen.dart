@@ -1190,7 +1190,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               isDark: isDark,
             ),
           ],
-          if (_currentUser.isOrganization &&
+          if (_currentUser.isInstitutionOrAgency &&
               _currentUser.institutionCode != null &&
               _currentUser.institutionCode!.isNotEmpty) ...[
             const SizedBox(height: 12),

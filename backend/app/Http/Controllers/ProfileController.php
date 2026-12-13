@@ -60,7 +60,7 @@ class ProfileController extends Controller
         }
 
         $referralCode = $user->ensureReferralCode();
-        $institutionCode = $user->isOrganizationAccount() ? $user->ensureInstitutionCode() : null;
+        $institutionCode = ($user->isInstitutionOrAgency() || $isInst) ? $user->ensureInstitutionCode() : null;
         $affiliatedInst = $user->affiliated_institution_id
             ? \App\Models\User::select(['id', 'name', 'username', 'avatar_url', 'institution_code'])->find($user->affiliated_institution_id)
             : null;

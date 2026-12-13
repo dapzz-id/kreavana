@@ -36,7 +36,7 @@ class ProfileService extends BaseService
     {
         $user = $this->userRepo->find($userId);
         $user->ensureReferralCode();
-        if ($user->isOrganizationAccount()) {
+        if ($user->isInstitutionOrAgency()) {
             $user->ensureInstitutionCode();
         }
         $application = $this->creatorAppRepo->findLatestByUserId($userId);
@@ -60,7 +60,7 @@ class ProfileService extends BaseService
             }
         }
 
-        if ($user->isOrganizationAccount()) {
+        if ($user->isInstitutionOrAgency()) {
             $userData['institution_rating_summary'] = app(\App\Services\AffiliationRatingService::class)
                 ->getReputationSummary($user, 5);
         }
@@ -510,10 +510,9 @@ class ProfileService extends BaseService
             }
         }
 
-        if ($user->isOrganizationAccount()) {
+        if ($user->isInstitutionOrAgency()) {
             $data['is_organization'] = true;
             $data['is_government'] = $user->isGovernment();
-            $data['is_corporate'] = $user->isCorporate();
             $data['institution_code'] = $user->ensureInstitutionCode();
             $data['institution_rating_summary'] = app(\App\Services\AffiliationRatingService::class)
                 ->getReputationSummary($user, 10);

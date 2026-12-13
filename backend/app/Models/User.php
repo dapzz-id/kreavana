@@ -112,12 +112,22 @@ class User extends Authenticatable implements JWTSubject
         $role = is_object($this->role) && isset($this->role->value)
             ? strtolower(trim($this->role->value))
             : strtolower(trim((string)$this->role));
-        
+        $uname = strtolower((string) ($this->username ?? ''));
+        $email = strtolower((string) ($this->email ?? ''));
+        $verifType = strtolower((string) ($this->attributes['verification_type'] ?? ''));
+
         $keywords = ['institution', 'institusi', 'school', 'sekolah', 'kampus', 'campus', 'education', 'universitas', 'smk'];
-        return in_array($subRole, $keywords)
-            || in_array($role, $keywords)
-            || str_contains($this->username ?? '', 'institution')
-            || str_contains($this->email ?? '', 'institution@');
+        return in_array($subRole, $keywords, true)
+            || in_array($role, $keywords, true)
+            || $verifType === 'institution'
+            || str_contains($uname, 'institution')
+            || str_contains($uname, 'sekolah')
+            || str_contains($uname, 'smk')
+            || str_contains($uname, 'kampus')
+            || str_contains($uname, 'universitas')
+            || str_starts_with($email, 'institution@')
+            || str_starts_with($email, 'smk@')
+            || str_starts_with($email, 'sekolah@');
     }
 
     /**
@@ -132,14 +142,42 @@ class User extends Authenticatable implements JWTSubject
         $role = is_object($this->role) && isset($this->role->value)
             ? strtolower(trim($this->role->value))
             : strtolower(trim((string) $this->role));
+        $uname = strtolower((string) ($this->username ?? ''));
+        $email = strtolower((string) ($this->email ?? ''));
 
         $keywords = ['government', 'govt', 'pemerintah', 'instansi', 'dinas', 'bumn', 'kementerian'];
-        return in_array($subRole, $keywords)
-            || in_array($role, $keywords)
-            || str_contains(strtolower((string) ($this->username ?? '')), 'instansi')
-            || str_contains(strtolower((string) ($this->username ?? '')), 'pemerintah')
-            || str_starts_with(strtolower((string) ($this->email ?? '')), 'government@')
-            || str_starts_with(strtolower((string) ($this->email ?? '')), 'instansi@');
+        return in_array($subRole, $keywords, true)
+            || in_array($role, $keywords, true)
+            || str_contains($uname, 'instansi')
+            || str_contains($uname, 'pemerintah')
+            || str_contains($uname, 'dinas')
+            || str_starts_with($email, 'government@')
+            || str_starts_with($email, 'instansi@')
+            || str_starts_with($email, 'pemerintah@');
+    }
+
+    /**
+     * Check if a given sub_role slug belongs to an Institution (sekolah/kampus/universitas)
+     * or Government Agency (instansi/pemerintahan).
+     */
+    public static function isInstitutionOrAgencySlug(?string $slug): bool
+    {
+        if ($slug === null || trim($slug) === '') {
+            return false;
+        }
+        $normalized = strtolower(trim($slug));
+        return in_array($normalized, [
+            'institution', 'institusi', 'school', 'sekolah', 'kampus', 'campus', 'education', 'universitas', 'smk',
+            'government', 'govt', 'pemerintah', 'instansi', 'dinas', 'bumn', 'kementerian',
+        ], true);
+    }
+
+    /**
+     * Check if user is eligible for an Institution / Agency code (Institusi Pendidikan atau Instansi Pemerintahan).
+     */
+    public function isInstitutionOrAgency(): bool
+    {
+        return $this->isInstitution() || $this->isGovernment();
     }
 
     /**
@@ -191,11 +229,12 @@ class User extends Authenticatable implements JWTSubject
     }
 
     /**
-     * Ensure an institution/agency/corporate account has a unique institution code persisted in the database.
+     * Ensure an institution (sekolah/kampus) or government agency (instansi) account
+     * has a unique institution_code persisted in the database.
      */
     public function ensureInstitutionCode(): ?string
     {
-        if (!$this->isOrganizationAccount()) {
+        if (!$this->isInstitutionOrAgency()) {
             return null;
         }
 
@@ -203,7 +242,7 @@ class User extends Authenticatable implements JWTSubject
             return (string) $this->institution_code;
         }
 
-        $prefix = $this->isInstitution() ? 'INST' : ($this->isGovernment() ? 'GOV' : 'ORG');
+        $prefix = $this->isInstitution() ? 'INST' : 'GOV';
         $code = static::generateUniqueCode('institution_code', $prefix, 7);
         $this->institution_code = $code;
         if ($this->exists) {
@@ -219,8 +258,8 @@ class User extends Authenticatable implements JWTSubject
             if (empty($user->referral_code)) {
                 $user->referral_code = static::generateUniqueCode('referral_code', 'KRV', 7);
             }
-            if ($user->isOrganizationAccount() && empty($user->institution_code)) {
-                $prefix = $user->isInstitution() ? 'INST' : ($user->isGovernment() ? 'GOV' : 'ORG');
+            if ($user->isInstitutionOrAgency() && empty($user->institution_code)) {
+                $prefix = $user->isInstitution() ? 'INST' : 'GOV';
                 $user->institution_code = static::generateUniqueCode('institution_code', $prefix, 7);
             }
         });

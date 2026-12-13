@@ -36,7 +36,7 @@ class AuthService implements AuthServiceInterface
         $affiliatedInstitution = null;
         if ($institutionCodeInput !== '') {
             $affiliatedInstitution = User::whereRaw('UPPER(institution_code) = ?', [$institutionCodeInput])->first();
-            if (!$affiliatedInstitution || !$affiliatedInstitution->isOrganizationAccount()) {
+            if (!$affiliatedInstitution || !$affiliatedInstitution->isInstitutionOrAgency()) {
                 throw \Illuminate\Validation\ValidationException::withMessages([
                     'institution_code' => ['Kode instansi/institusi tidak ditemukan atau tidak valid.'],
                 ]);

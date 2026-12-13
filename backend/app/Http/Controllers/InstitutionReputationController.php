@@ -29,7 +29,7 @@ class InstitutionReputationController extends Controller
         ]);
 
         $institution = User::find($id);
-        if (!$institution || !$institution->isOrganizationAccount()) {
+        if (!$institution || !$institution->isInstitutionOrAgency()) {
             return $this->errorResponse('Akun institusi atau instansi tidak ditemukan.', 404);
         }
 
@@ -53,7 +53,7 @@ class InstitutionReputationController extends Controller
         $normalized = strtoupper(trim($validated['code']));
         $institution = User::whereRaw('UPPER(institution_code) = ?', [$normalized])->first();
 
-        if (!$institution || !$institution->isOrganizationAccount()) {
+        if (!$institution || !$institution->isInstitutionOrAgency()) {
             return $this->errorResponse('Kode instansi/institusi tidak ditemukan.', 404);
         }
 

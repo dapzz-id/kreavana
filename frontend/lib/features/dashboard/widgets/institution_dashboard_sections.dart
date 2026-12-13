@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../../models/user_model.dart';
 import '../../../services/institution_academic_service.dart';
 import '../../../services/profile_completeness_service.dart';
@@ -146,6 +147,31 @@ class InstitutionHeroBanner extends StatelessWidget {
               height: 1.45,
             ),
           ),
+          if ((user.institutionCode != null && user.institutionCode!.isNotEmpty) ||
+              (user.referralCode != null && user.referralCode!.isNotEmpty)) ...[
+            const SizedBox(height: 14),
+            Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              children: [
+                if (user.institutionCode != null &&
+                    user.institutionCode!.isNotEmpty)
+                  _buildHeroCodeChip(
+                    context,
+                    label: 'Kode Institusi',
+                    code: user.institutionCode!,
+                    icon: Icons.account_balance_rounded,
+                  ),
+                if (user.referralCode != null && user.referralCode!.isNotEmpty)
+                  _buildHeroCodeChip(
+                    context,
+                    label: 'Kode Referral',
+                    code: user.referralCode!,
+                    icon: Icons.card_giftcard_rounded,
+                  ),
+              ],
+            ),
+          ],
           const SizedBox(height: 18),
           Wrap(
             spacing: 10,
@@ -195,6 +221,63 @@ class InstitutionHeroBanner extends StatelessWidget {
             ],
           ),
         ],
+      ),
+    );
+  }
+  Widget _buildHeroCodeChip(
+    BuildContext context, {
+    required String label,
+    required String code,
+    required IconData icon,
+  }) {
+    return InkWell(
+      onTap: () {
+        Clipboard.setData(ClipboardData(text: code));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('$label ($code) disalin ke clipboard.'),
+            behavior: SnackBarBehavior.floating,
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      },
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.24)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 15, color: const Color(0xFFC7D2FE)),
+            const SizedBox(width: 7),
+            Text(
+              '$label: ',
+              style: TextStyle(
+                fontSize: 12,
+                color: Colors.white.withValues(alpha: 0.82),
+              ),
+            ),
+            Text(
+              code,
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.8,
+                color: Colors.white,
+              ),
+            ),
+            const SizedBox(width: 6),
+            Icon(
+              Icons.copy_rounded,
+              size: 14,
+              color: Colors.white.withValues(alpha: 0.85),
+            ),
+          ],
+        ),
       ),
     );
   }

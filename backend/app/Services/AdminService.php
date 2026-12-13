@@ -106,6 +106,12 @@ class AdminService extends BaseService
 
                     $this->userRepo->update($applicant->id, $updateData);
 
+                    // Auto-generate institution/agency code when approved as Institution (sekolah/kampus) or Agency (pemerintahan/instansi)
+                    if (\App\Models\User::isInstitutionOrAgencySlug((string) $application->sub_role_slug)) {
+                        $freshApplicant = \App\Models\User::find($applicant->id);
+                        $freshApplicant?->ensureInstitutionCode();
+                    }
+
                     \App\Models\UserSubRole::updateOrCreate(
                         ['user_id' => $applicant->id, 'sub_role_slug' => $application->sub_role_slug, 'role_type' => 'creator'],
                         ['is_active' => true, 'joined_at' => now()]

@@ -176,6 +176,7 @@ class UserModel {
     return govtKeywords.contains(r) || govtKeywords.contains(s);
   }
 
+  bool get isInstitutionOrAgency => isInstitution || isGovernment;
   bool get isOrganization => isInstitution || isGovernment || isCorporate;
 
   bool get isClientVerified => isCorporate || isInstitution || (isClient && isVerified);
