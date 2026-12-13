@@ -235,13 +235,13 @@ class CreatorSidebarMenus {
       case 'video':
         return const [
           CreatorSidebarMenuEntry(
-            icon: Icons.videocam_outlined,
-            label: 'Galeri Video',
+            icon: Icons.video_library_outlined,
+            label: 'Showreel & Galeri',
             serviceKey: 'video_galeri',
           ),
           CreatorSidebarMenuEntry(
             icon: Icons.calendar_today_outlined,
-            label: 'Booking & Jadwal',
+            label: 'Jadwal Syuting',
             serviceKey: 'video_booking',
           ),
           CreatorSidebarMenuEntry(
@@ -250,8 +250,8 @@ class CreatorSidebarMenus {
             serviceKey: 'video_paket',
           ),
           CreatorSidebarMenuEntry(
-            icon: Icons.videocam_outlined,
-            label: 'Equipment',
+            icon: Icons.video_settings_outlined,
+            label: 'Equipment & Rig',
             serviceKey: 'video_equipment',
           ),
         ];
@@ -422,7 +422,7 @@ class CreatorSidebarMenus {
           ),
           CreatorSidebarMenuEntry(
             icon: Icons.calendar_today_outlined,
-            label: 'Jadwal Event',
+            label: 'Jadwal Akad & Resepsi',
             serviceKey: 'wo_jadwal',
           ),
           CreatorSidebarMenuEntry(

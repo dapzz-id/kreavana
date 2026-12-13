@@ -17,6 +17,10 @@ import '../widgets/eo_dashboard_sections.dart';
 import '../widgets/eo_vendor_partner_section.dart';
 import '../widgets/photographer_design_tokens.dart';
 import '../widgets/photographer_dashboard_sections.dart';
+import '../widgets/videographer_design_tokens.dart';
+import '../widgets/videographer_dashboard_sections.dart';
+import '../widgets/wo_design_tokens.dart';
+import '../widgets/wo_dashboard_sections.dart';
 import '../../../widgets/ai_recommendation_card.dart';
 import '../../../widgets/opportunity_detail_sheet.dart';
 import '../../../models/opportunity_model.dart';
@@ -111,7 +115,10 @@ class _DashboardScreenState extends State<DashboardScreen>
   Map<String, dynamic> _overviewSummary = {};
   Map<String, dynamic> _photographerWorkspace = {};
   Map<String, dynamic> _eoWorkspace = {};
+  Map<String, dynamic> _videographerWorkspace = {};
+  Map<String, dynamic> _woWorkspace = {};
   List<OpportunityModel> _photographerOpportunities = [];
+  List<OpportunityModel> _videographerOpportunities = [];
   List<Map<String, dynamic>> _vendorRecommendations = [];
   List<Map<String, dynamic>> _recommendedOpportunities = [];
   List<Map<String, dynamic>> _projectNeeds = [];
@@ -180,6 +187,8 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   bool get _isEventOrganizer => EoDesignTokens.isEventOrganizer(widget.user);
   bool get _isPhotographer => PhotographerDesignTokens.isPhotographer(widget.user);
+  bool get _isVideographer => VideographerDesignTokens.isVideographer(widget.user);
+  bool get _isWeddingOrganizer => WoDesignTokens.isWeddingOrganizer(widget.user);
 
   SubRoleThemeConfig get _roleThemeConfig =>
       SubRoleThemeEngine.getConfig(widget.user.role, widget.user.subRole);
@@ -243,6 +252,8 @@ class _DashboardScreenState extends State<DashboardScreen>
           Future.value(<Map<String, String>>[]),
         if (_isPhotographer)
           DashboardService.getOpportunities(subRole: 'photographer').catchError((_) => <OpportunityModel>[])
+        else if (_isVideographer)
+          DashboardService.getOpportunities(subRole: 'videographer').catchError((_) => <OpportunityModel>[])
         else
           Future.value(<OpportunityModel>[]),
       ]);
@@ -251,11 +262,15 @@ class _DashboardScreenState extends State<DashboardScreen>
         final res = results[0] as Map<String, dynamic>;
         final contracts = results[1] as List<JobContract>;
         final stats = results[2] as List<Map<String, String>>;
-        final photoOpps = results[3] as List<OpportunityModel>;
+        final subRoleOpps = results[3] as List<OpportunityModel>;
 
         setState(() {
           _contracts = contracts;
-          _photographerOpportunities = photoOpps;
+          if (_isPhotographer) {
+            _photographerOpportunities = subRoleOpps;
+          } else if (_isVideographer) {
+            _videographerOpportunities = subRoleOpps;
+          }
           final data = res['data'] ?? {};
           if (data is Map && data['photographer_workspace'] is Map) {
             _photographerWorkspace = Map<String, dynamic>.from(
@@ -265,6 +280,16 @@ class _DashboardScreenState extends State<DashboardScreen>
           if (data is Map && data['eo_workspace'] is Map) {
             _eoWorkspace = Map<String, dynamic>.from(
               data['eo_workspace'] as Map,
+            );
+          }
+          if (data is Map && data['videographer_workspace'] is Map) {
+            _videographerWorkspace = Map<String, dynamic>.from(
+              data['videographer_workspace'] as Map,
+            );
+          }
+          if (data is Map && data['wo_workspace'] is Map) {
+            _woWorkspace = Map<String, dynamic>.from(
+              data['wo_workspace'] as Map,
             );
           }
           final rawInstStats = data['institution_stats'];
@@ -555,18 +580,28 @@ class _DashboardScreenState extends State<DashboardScreen>
       );
     }
 
-    // 2. WEDDING ORGANIZER (WO)
-    if (sub == 'wedding_organizer' || sub == 'wo') {
-      final totalWeddingVal = findStatValue('wedding') ?? (totalContracts > 0 ? '$totalContracts' : '12');
-      final weddingBerjalanVal = inProgressCount > 0 ? '$inProgressCount' : '3';
-      final vendorVal = _vendorRecommendations.isNotEmpty ? '${_vendorRecommendations.length}' : '14';
-      final anggaranVal = _overviewSummary['estimated_expenses']?.toString() ?? 'Rp 45 Jt';
+    // 2. WEDDING ORGANIZER (WO) — 100% database-backed & 1-tone Botanical Sage Teal
+    if (sub == 'wedding_organizer' || sub == 'wo' || sub == 'wedding_planner') {
+      final woSummary = (_woWorkspace['summary'] is Map)
+          ? Map<String, dynamic>.from(_woWorkspace['summary'] as Map)
+          : <String, dynamic>{};
+      final totalWeddingVal =
+          woSummary['total_weddings']?.toString() ?? '${_projectNeeds.length + totalContracts}';
+      final weddingBerjalanVal =
+          woSummary['active_weddings']?.toString() ?? '$inProgressCount';
+      final vendorVal =
+          woSummary['vendor_partners_count']?.toString() ?? '0';
+      final anggaranVal =
+          woSummary['managed_budget']?.toString() ?? 'Rp 0';
+      final escrowStr =
+          woSummary['escrow_held_formatted']?.toString() ?? 'Rp 0';
 
       return _RoleDashboardConfig(
-        badge: '✦ MODE WEDDING ORGANIZER',
-        greeting: 'Halo, $name! 💍',
-        subtitle: 'Rencanakan pernikahan impian, koordinasi vendor wedding, dan kelola jadwal acara secara terpadu.',
-        primaryButtonLabel: '+ Buat Paket Wedding',
+        badge: 'WEDDING ATELIER COMMAND CENTER',
+        greeting: 'Halo, $name!',
+        subtitle:
+            'Pantau countdown Hari-H pengantin, kelengkapan vendor inti, dan keamanan escrow pernikahan Anda.',
+        primaryButtonLabel: 'Buat Proyek Wedding',
         primaryButtonIcon: Icons.favorite_outline,
         secondaryButtonLabel: 'Cari Vendor Wedding',
         secondaryButtonIcon: Icons.search_rounded,
@@ -575,55 +610,55 @@ class _DashboardScreenState extends State<DashboardScreen>
         recommendationRole: 'client',
         metrics: [
           {
-            'label': 'Paket Wedding',
+            'label': 'Total Pernikahan',
             'value': totalWeddingVal,
             'icon': Icons.favorite_border,
-            'color': const Color(0xFFEC4899),
-            'trend': 'Agenda pernikahan terdaftar',
-            'breakdown': 'Jumlah jadwal dan paket wedding yang dikelola dalam portofolio Anda.',
+            'color': WoDesignTokens.primaryAccent,
+            'trend': '$totalWeddingVal acara terdaftar',
+            'breakdown':
+                'Total acara pernikahan dan proyek wedding yang terdaftar di akun Anda.',
             'action': 'Paket Pernikahan',
           },
           {
-            'label': 'Jadwal Event',
+            'label': 'Pernikahan Berjalan',
             'value': weddingBerjalanVal,
             'icon': Icons.calendar_month_outlined,
-            'color': const Color(0xFF10B981),
+            'color': WoDesignTokens.primaryAccent,
             'trend': 'Persiapan & Hari-H',
-            'breakdown': 'Acara pernikahan yang sedang aktif dalam tahap persiapan atau pelaksanaan.',
-            'action': 'Jadwal Event',
+            'breakdown':
+                'Acara pernikahan yang sedang aktif dalam tahap persiapan atau pelaksanaan.',
+            'action': 'Jadwal Akad & Resepsi',
           },
           {
-            'label': 'Vendor Partner',
+            'label': 'Vendor Wedding Mitra',
             'value': vendorVal,
             'icon': Icons.handshake_outlined,
-            'color': const Color(0xFFF59E0B),
-            'trend': 'MUA, Foto, Dekor & F&B',
-            'breakdown': 'Jaringan vendor terpercaya yang siap dikolaborasikan untuk klien pengantin.',
+            'color': WoDesignTokens.primaryAccent,
+            'trend': '$vendorVal mitra terhubung',
+            'breakdown':
+                'Jaringan vendor terpercaya (MUA, Foto/Video, Dekorasi, Katering, MC) yang terhubung.',
             'action': 'Vendor Partner',
           },
           {
-            'label': 'Timeline WO',
+            'label': 'Anggaran & Escrow',
             'value': anggaranVal,
-            'icon': Icons.timeline_outlined,
-            'color': const Color(0xFF8B5CF6),
-            'trend': 'Alokasi paket wedding aktif',
-            'breakdown': 'Perkiraan total nilai anggaran paket pernikahan yang sedang berlangsung.',
-            'action': 'Timeline WO',
+            'icon': Icons.account_balance_wallet_outlined,
+            'color': WoDesignTokens.primaryAccent,
+            'trend': 'Escrow tertahan: $escrowStr',
+            'breakdown':
+                'Total anggaran pernikahan yang dikelola beserta dana escrow vendor.',
+            'action': 'Tarik Saldo',
           },
         ],
         quickActions: [
           {'icon': Icons.favorite_outline, 'label': 'Paket Pernikahan'},
-          {'icon': Icons.calendar_month_outlined, 'label': 'Jadwal Event'},
+          {'icon': Icons.calendar_month_outlined, 'label': 'Jadwal Akad & Resepsi'},
           {'icon': Icons.handshake_outlined, 'label': 'Vendor Partner'},
           {'icon': Icons.timeline_outlined, 'label': 'Timeline WO'},
           {'icon': Icons.payments_outlined, 'label': 'Tarik Saldo'},
           {'icon': Icons.insights_rounded, 'label': 'Grafik Performa'},
         ],
-        aiTips: [
-          'Pastikan moodboard pengantin terkonfirmasi oleh vendor dekorasi dan MUA',
-          'Lakukan briefing teknis dengan tim fotografer H-3 sebelum akad dan resepsi',
-          'Pantau pembayaran termin vendor melalui sistem dompet escrow terjamin',
-        ],
+        aiTips: const [],
       );
     }
 
@@ -1199,12 +1234,32 @@ class _DashboardScreenState extends State<DashboardScreen>
       );
     }
 
-    // 11. VIDEOGRAFER
-    if (sub == 'videografer' || sub == 'videographer') {
+    // 11. VIDEOGRAFER (100% database-backed — zero hardcoded fallback values)
+    if (sub == 'videografer' || sub == 'videographer' || sub == 'videografi' || sub == 'video') {
+      final videoSummary = (_videographerWorkspace['summary'] is Map)
+          ? Map<String, dynamic>.from(_videographerWorkspace['summary'] as Map)
+          : <String, dynamic>{};
+      final shootsCount =
+          (videoSummary['upcoming_shoots_count'] as num?)?.toInt() ??
+              inProgressCount;
+      final pipelineCount =
+          (videoSummary['post_production_count'] as num?)?.toInt() ?? 0;
+      final showreelCount =
+          (videoSummary['showreel_count'] as num?)?.toInt() ?? 0;
+      final activePackages =
+          (videoSummary['active_packages_count'] as num?)?.toInt() ?? 0;
+      final incomeStr = (videoSummary['monthly_income'] ??
+              _overviewSummary['monthly_income'] ??
+              'Rp 0')
+          .toString();
+      final escrowStr =
+          (videoSummary['escrow_held_formatted'] ?? 'Rp 0').toString();
+
       return _RoleDashboardConfig(
-        badge: '✦ VIDEOGRAFER PROFESIONAL',
-        greeting: 'Halo, $name! 🎥',
-        subtitle: 'Kelola jadwal syuting produksi video, tawarkan paket cinematic, dan pamerkan showreel terbaik Anda.',
+        badge: 'STUDIO PRODUKSI VIDEOGRAFER',
+        greeting: 'Halo, $name!',
+        subtitle:
+            'Kelola jadwal syuting, pipeline editing & color grading, paket video, dan showreel Anda dalam satu suite produksi.',
         primaryButtonLabel: 'Upload Showreel',
         primaryButtonIcon: Icons.video_library_outlined,
         secondaryButtonLabel: 'Jadwal Syuting',
@@ -1214,40 +1269,40 @@ class _DashboardScreenState extends State<DashboardScreen>
         recommendationRole: 'creator',
         metrics: [
           {
-            'label': 'Proyek Video',
-            'value': inProgressCount > 0 ? '$inProgressCount' : '3',
+            'label': 'Jadwal Syuting Aktif',
+            'value': '$shootsCount',
             'icon': Icons.videocam_outlined,
-            'color': const Color(0xFF8B5CF6),
-            'trend': 'Produksi aktif',
-            'breakdown': 'Proyek video syuting dan pascaproduksi berjalan.',
-            'action': 'Proyek Berjalan',
+            'color': VideographerDesignTokens.primaryAccent,
+            'trend': shootsCount > 0 ? 'Call sheet terjadwal' : 'Belum ada syuting aktif',
+            'breakdown': 'Kontrak produksi video aktif dan terjadwal di akun Anda.',
+            'action': 'Jadwal Syuting',
           },
           {
-            'label': 'Jadwal Syuting',
-            'value': _agenda.isNotEmpty ? '${_agenda.length}' : '5',
-            'icon': Icons.calendar_month_outlined,
-            'color': const Color(0xFF10B981),
-            'trend': 'Lokasi terkonfirmasi',
-            'breakdown': 'Jadwal pengambilan gambar aktif di kalender.',
-            'action': 'Atur Jadwal',
+            'label': 'Pipeline Editing',
+            'value': '$pipelineCount',
+            'icon': Icons.movie_edit,
+            'color': VideographerDesignTokens.primaryAccent,
+            'trend': pipelineCount > 0 ? 'Rough cut / color grading' : 'Semua render terkirim',
+            'breakdown': 'Proyek pascaproduksi yang masih dalam tahap editing, grading, atau review klien.',
+            'action': 'Proyek Saya',
           },
           {
-            'label': 'Showreel Karya',
-            'value': '16 Video',
-            'icon': Icons.movie_filter_outlined,
-            'color': const Color(0xFFF59E0B),
-            'trend': 'Koleksi portofolio',
-            'breakdown': 'Karya visual cinematic yang diunggah ke profil.',
-            'action': 'Tambah Karya',
+            'label': 'Showreel & Paket',
+            'value': '$showreelCount / $activePackages',
+            'icon': Icons.video_collection_outlined,
+            'color': VideographerDesignTokens.primaryAccent,
+            'trend': '$showreelCount video · $activePackages paket aktif',
+            'breakdown': 'Jumlah showreel portofolio dan paket layanan video aktif di database.',
+            'action': 'Upload Showreel',
           },
           {
-            'label': 'Pendapatan Video',
-            'value': _overviewSummary['monthly_income']?.toString() ?? 'Rp 14,2 Jt',
+            'label': 'Pendapatan Bulan Ini',
+            'value': incomeStr,
             'icon': Icons.account_balance_wallet_outlined,
-            'color': const Color(0xFF3B82F6),
-            'trend': '↑ 22% bulan ini',
-            'breakdown': 'Pendapatan dari kontrak video yang telah rampung.',
-            'action': 'Grafik Performa',
+            'color': VideographerDesignTokens.primaryAccent,
+            'trend': 'Escrow tertahan: $escrowStr',
+            'breakdown': 'Pendapatan riil bulan ini dari kontrak produksi video serta dana escrow.',
+            'action': 'Tarik Saldo',
           },
         ],
         quickActions: [
@@ -1258,11 +1313,7 @@ class _DashboardScreenState extends State<DashboardScreen>
           {'icon': Icons.payments_outlined, 'label': 'Tarik Saldo'},
           {'icon': Icons.insights_rounded, 'label': 'Grafik Performa'},
         ],
-        aiTips: [
-          'Sertakan teaser video 15 detik di portofolio untuk respons lebih cepat',
-          'Cantumkan daftar resolusi perekaman (4K/60fps) dan color profile kamera',
-          'Gunakan storage Kreavana untuk pengiriman draft preview ke klien',
-        ],
+        aiTips: const [],
       );
     }
 
@@ -2049,6 +2100,7 @@ class _DashboardScreenState extends State<DashboardScreen>
       case 'Paket Event':
         _openCreatorService('eo_paket');
         break;
+      case 'Jadwal Akad & Resepsi':
       case 'Jadwal & Rundown':
       case 'Jadwal Event':
         if (sub == 'event_organizer' || sub == 'eo') {
@@ -8655,19 +8707,29 @@ class _DashboardScreenState extends State<DashboardScreen>
     final showDrawerBtn = isMobileShell && (shellScope?.hasDrawer ?? false);
     final isEo = _isEventOrganizer;
     final isPhoto = _isPhotographer;
+    final isVideo = _isVideographer;
+    final isWo = _isWeddingOrganizer;
     final barAccent = isEo
         ? EoDesignTokens.primaryBlue
         : (isPhoto
             ? PhotographerDesignTokens.accentFor(isDark)
-            : AppTheme.primaryPurple);
+            : (isVideo
+                ? VideographerDesignTokens.accentFor(isDark)
+                : (isWo
+                    ? WoDesignTokens.accentFor(isDark)
+                    : AppTheme.primaryPurple)));
 
     return AppBar(
       toolbarHeight: 70,
       automaticallyImplyLeading: false,
       backgroundColor: isEo
           ? EoDesignTokens.cardBg(isDark)
-          : (isPhoto ? PhotographerDesignTokens.cardBg(isDark) : null),
-      bottom: (isEo || isPhoto)
+          : (isPhoto
+              ? PhotographerDesignTokens.cardBg(isDark)
+              : (isVideo
+                  ? VideographerDesignTokens.cardBg(isDark)
+                  : (isWo ? WoDesignTokens.cardBg(isDark) : null))),
+      bottom: (isEo || isPhoto || isVideo || isWo)
           ? PreferredSize(
               preferredSize: const Size.fromHeight(1),
               child: Divider(
@@ -8675,7 +8737,11 @@ class _DashboardScreenState extends State<DashboardScreen>
                 thickness: 1,
                 color: isEo
                     ? EoDesignTokens.cardBorder(isDark)
-                    : PhotographerDesignTokens.cardBorder(isDark),
+                    : (isPhoto
+                        ? PhotographerDesignTokens.cardBorder(isDark)
+                        : (isVideo
+                            ? VideographerDesignTokens.cardBorder(isDark)
+                            : WoDesignTokens.cardBorder(isDark))),
               ),
             )
           : null,
@@ -9046,6 +9112,333 @@ class _DashboardScreenState extends State<DashboardScreen>
         appBar: _buildAppBar(isDark),
         body: RefreshIndicator(
           color: PhotographerDesignTokens.primaryAccent,
+          onRefresh: _loadDashboardData,
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: EdgeInsets.fromLTRB(
+              screenWidth < 600 ? 12 : 20,
+              20,
+              screenWidth < 600 ? 12 : 20,
+              110,
+            ),
+            child: isWide
+                ? Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: mainColumn),
+                      const SizedBox(width: 20),
+                      SizedBox(width: sidebarWidth, child: rightSidebar),
+                    ],
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      mainColumn,
+                      const SizedBox(height: 20),
+                      rightSidebar,
+                    ],
+                  ),
+          ),
+        ),
+      );
+    }
+
+    if (_isVideographer) {
+      final videoSummary = (_videographerWorkspace['summary'] is Map)
+          ? Map<String, dynamic>.from(_videographerWorkspace['summary'] as Map)
+          : <String, dynamic>{};
+      final upcomingShoots =
+          ((_videographerWorkspace['upcoming_shoots'] as List?) ?? const [])
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList();
+      final postProductionPipeline =
+          ((_videographerWorkspace['post_production_pipeline'] as List?) ??
+                  const [])
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList();
+      final recentShowreel =
+          ((_videographerWorkspace['recent_showreel'] as List?) ?? const [])
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList();
+      final studioProfile = (_videographerWorkspace['studio_profile'] is Map)
+          ? Map<String, dynamic>.from(
+              _videographerWorkspace['studio_profile'] as Map,
+            )
+          : <String, dynamic>{};
+      final sidebarWidth = screenWidth > 1400
+          ? 320.0
+          : (screenWidth > 1200 ? 300.0 : 284.0);
+
+      void handleVideoAction(String actionKey) {
+        switch (actionKey) {
+          case 'video_galeri':
+          case 'Upload Showreel':
+            _openCreatorService('video_galeri');
+            break;
+          case 'video_paket':
+          case 'Paket Video':
+            _openCreatorService('video_paket');
+            break;
+          case 'video_booking':
+          case 'Jadwal Syuting':
+            _openCreatorService('video_booking');
+            break;
+          case 'Kapasitas & Jadwal':
+            context.go(AppRoutes.kapasitasJadwal);
+            break;
+          case 'Tarik Saldo':
+            context.go(AppRoutes.wallet);
+            break;
+          case 'Upgrade Paket':
+            UpgradePlanModal.show(context, user: widget.user);
+            break;
+          default:
+            _navigateTo(actionKey);
+        }
+      }
+
+      final mainColumn = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          RepaintBoundary(
+            child: VideographerHeroBanner(
+              user: widget.user,
+              isDark: isDark,
+              onUploadShowreel: () => handleVideoAction('video_galeri'),
+              onManagePackages: () => handleVideoAction('video_paket'),
+            ),
+          ),
+          const SizedBox(height: 18),
+          RepaintBoundary(
+            child: VideographerKpiRow(
+              isDark: isDark,
+              summary: videoSummary,
+              onTapShoots: () => handleVideoAction('video_booking'),
+              onTapPipeline: () => context.go(AppRoutes.proyek),
+              onTapShowreel: () => handleVideoAction('video_galeri'),
+              onTapWallet: () => context.go(AppRoutes.wallet),
+            ),
+          ),
+          const SizedBox(height: 18),
+          RepaintBoundary(
+            child: VideographerProductionSuiteCard(
+              isDark: isDark,
+              upcomingShoots: upcomingShoots,
+              postProductionPipeline: postProductionPipeline,
+              onOpenAllProjects: () => context.go(AppRoutes.proyek),
+              onOpenSchedule: () => context.go(AppRoutes.kapasitasJadwal),
+            ),
+          ),
+          const SizedBox(height: 18),
+          RepaintBoundary(
+            child: VideographerShowreelCard(
+              isDark: isDark,
+              items: recentShowreel,
+              onUpload: () => handleVideoAction('video_galeri'),
+              onOpenGallery: () => handleVideoAction('video_galeri'),
+            ),
+          ),
+          const SizedBox(height: 18),
+          RepaintBoundary(
+            child: VideographerOpportunitiesCard(
+              isDark: isDark,
+              opportunities: _videographerOpportunities,
+              onExploreAll: () => context.go(AppRoutes.peluangProyek),
+              onTapOpportunity: (opp) {
+                OpportunityDetailSheet.show(
+                  context,
+                  opportunity: opp,
+                  currentUserId: widget.user.id,
+                  isCreator: true,
+                );
+              },
+            ),
+          ),
+        ],
+      );
+
+      final rightSidebar = RepaintBoundary(
+        child: VideographerRightPanel(
+          user: widget.user,
+          isDark: isDark,
+          summary: videoSummary,
+          studioProfile: studioProfile,
+          onProfileUpdated: _loadDashboardData,
+          onCompleteProfile: () => ProfileCompleteness.showChecklistModal(
+            context,
+            widget.user,
+          ),
+          onViewProfile: () => context.go(AppRoutes.profil),
+          onTapAction: handleVideoAction,
+        ),
+      );
+
+      return Scaffold(
+        backgroundColor: VideographerDesignTokens.pageBg(isDark),
+        appBar: _buildAppBar(isDark),
+        body: RefreshIndicator(
+          color: VideographerDesignTokens.primaryAccent,
+          onRefresh: _loadDashboardData,
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: EdgeInsets.fromLTRB(
+              screenWidth < 600 ? 12 : 20,
+              20,
+              screenWidth < 600 ? 12 : 20,
+              110,
+            ),
+            child: isWide
+                ? Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: mainColumn),
+                      const SizedBox(width: 20),
+                      SizedBox(width: sidebarWidth, child: rightSidebar),
+                    ],
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      mainColumn,
+                      const SizedBox(height: 20),
+                      rightSidebar,
+                    ],
+                  ),
+          ),
+        ),
+      );
+    }
+
+    if (_isWeddingOrganizer) {
+      final woSummary = (_woWorkspace['summary'] is Map)
+          ? Map<String, dynamic>.from(_woWorkspace['summary'] as Map)
+          : <String, dynamic>{};
+      final woCommandList =
+          ((_woWorkspace['wedding_command_list'] as List?) ?? const [])
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList();
+      final woPendingProposals =
+          ((_woWorkspace['pending_proposals'] as List?) ?? const [])
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList();
+      final woRunningContracts =
+          ((_woWorkspace['running_contracts'] as List?) ?? const [])
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList();
+      final woAtelierProfile = (_woWorkspace['atelier_profile'] is Map)
+          ? Map<String, dynamic>.from(_woWorkspace['atelier_profile'] as Map)
+          : <String, dynamic>{};
+      final sidebarWidth = screenWidth > 1400
+          ? 320.0
+          : (screenWidth > 1200 ? 300.0 : 284.0);
+
+      void handleWoAction(String actionKey) {
+        switch (actionKey) {
+          case 'Paket Pernikahan':
+            _openCreatorService('wo_paket');
+            break;
+          case 'Jadwal Akad & Resepsi':
+          case 'Jadwal Event':
+            _openCreatorService('wo_jadwal');
+            break;
+          case 'Vendor Partner':
+            _openCreatorService('wo_vendor');
+            break;
+          case 'Timeline WO':
+            _openCreatorService('wo_timeline');
+            break;
+          case 'Tarik Saldo':
+            context.go(AppRoutes.wallet);
+            break;
+          case 'Upgrade Paket':
+            UpgradePlanModal.show(context, user: widget.user);
+            break;
+          default:
+            _navigateTo(actionKey);
+        }
+      }
+
+      final mainColumn = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          RepaintBoundary(
+            child: WoHeroBanner(
+              user: widget.user,
+              isDark: isDark,
+              onCreateWedding: () => _navigateTo('Buat Event Baru'),
+              onFindVendor: () => _navigateTo('Cari Vendor Mitra'),
+            ),
+          ),
+          const SizedBox(height: 18),
+          RepaintBoundary(
+            child: WoKpiRow(
+              isDark: isDark,
+              summary: woSummary,
+              onTapTotal: () => handleWoAction('Paket Pernikahan'),
+              onTapActive: () => handleWoAction('Jadwal Akad & Resepsi'),
+              onTapVendors: () => handleWoAction('Vendor Partner'),
+              onTapBudget: () => context.go(AppRoutes.wallet),
+            ),
+          ),
+          const SizedBox(height: 18),
+          RepaintBoundary(
+            child: EoVendorPartnerSection(
+              user: widget.user,
+              isDark: isDark,
+              initialVendors: _vendorRecommendations,
+              onViewAll: () => _navigateTo('Cari Vendor Mitra'),
+            ),
+          ),
+          const SizedBox(height: 18),
+          RepaintBoundary(
+            child: WoCommandCenterCard(
+              isDark: isDark,
+              weddingCommandList: woCommandList,
+              pendingProposals: woPendingProposals.isNotEmpty
+                  ? woPendingProposals
+                  : _incomingProposals,
+              runningContracts: woRunningContracts.isNotEmpty
+                  ? woRunningContracts
+                  : _runningContracts,
+              fallbackProjectNeeds: _projectNeeds,
+              userContracts: _contracts,
+              onTapNeed: _handleNeedItemClick,
+              onTapProposal: _showProposalDetailModal,
+              onViewAllProjects: () => context.go(AppRoutes.proyek),
+              onCreateWedding: () => _navigateTo('Buat Event Baru'),
+              onFindVendor: () => _navigateTo('Cari Vendor Mitra'),
+            ),
+          ),
+        ],
+      );
+
+      final rightSidebar = RepaintBoundary(
+        child: WoRightPanel(
+          user: widget.user,
+          isDark: isDark,
+          summary: woSummary,
+          atelierProfile: woAtelierProfile,
+          onProfileUpdated: _loadDashboardData,
+          onCompleteProfile: () => ProfileCompleteness.showChecklistModal(
+            context,
+            widget.user,
+          ),
+          onViewProfile: () => context.go(AppRoutes.profil),
+          onTapAction: handleWoAction,
+        ),
+      );
+
+      return Scaffold(
+        backgroundColor: WoDesignTokens.pageBg(isDark),
+        appBar: _buildAppBar(isDark),
+        body: RefreshIndicator(
+          color: WoDesignTokens.primaryAccent,
           onRefresh: _loadDashboardData,
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),

@@ -24,6 +24,8 @@ import 'custom_bottom_nav_bar.dart';
 import 'role_navigation_helper.dart';
 import '../features/dashboard/widgets/eo_design_tokens.dart';
 import '../features/dashboard/widgets/photographer_design_tokens.dart';
+import '../features/dashboard/widgets/videographer_design_tokens.dart';
+import '../features/dashboard/widgets/wo_design_tokens.dart';
 
 class DesktopSidebarLayout extends StatefulWidget {
   final Widget child;
@@ -111,6 +113,8 @@ class _DesktopSidebarLayoutState extends State<DesktopSidebarLayout> {
 
   bool get _isEventOrganizer => EoDesignTokens.isEventOrganizer(widget.user);
   bool get _isPhotographer => PhotographerDesignTokens.isPhotographer(widget.user);
+  bool get _isVideographer => VideographerDesignTokens.isVideographer(widget.user);
+  bool get _isWeddingOrganizer => WoDesignTokens.isWeddingOrganizer(widget.user);
 
   bool get _isCompany {
     final sub = CreatorSidebarMenus.normalizeSubRole(widget.user.subRole);
@@ -1357,16 +1361,24 @@ class _DesktopSidebarLayoutState extends State<DesktopSidebarLayout> {
                   ? (isDark ? EoDesignTokens.bgDark : Colors.white)
                   : (_isPhotographer
                       ? (isDark ? PhotographerDesignTokens.bgDark : Colors.white)
-                      : (isDark ? const Color(0xFF141221) : Colors.white)),
+                      : (_isVideographer
+                          ? (isDark ? VideographerDesignTokens.bgDark : Colors.white)
+                          : (_isWeddingOrganizer
+                              ? (isDark ? WoDesignTokens.bgDark : Colors.white)
+                              : (isDark ? const Color(0xFF141221) : Colors.white)))),
               border: Border(
                 right: BorderSide(
                   color: _isEventOrganizer
                       ? EoDesignTokens.cardBorder(isDark)
                       : (_isPhotographer
                           ? PhotographerDesignTokens.cardBorder(isDark)
-                          : (isDark
-                              ? const Color(0xFF2D2A3E)
-                              : Colors.grey.shade200)),
+                          : (_isVideographer
+                              ? VideographerDesignTokens.cardBorder(isDark)
+                              : (_isWeddingOrganizer
+                                  ? WoDesignTokens.cardBorder(isDark)
+                                  : (isDark
+                                      ? const Color(0xFF2D2A3E)
+                                      : Colors.grey.shade200)))),
                   width: 1,
                 ),
               ),
@@ -1528,7 +1540,11 @@ class _DesktopSidebarLayoutState extends State<DesktopSidebarLayout> {
                                 ? const Color(0xFF2563EB)
                                 : (_isPhotographer
                                     ? PhotographerDesignTokens.primaryAccent
-                                    : const Color(0xFF8B5CF6)),
+                                    : (_isVideographer
+                                        ? VideographerDesignTokens.primaryAccent
+                                        : (_isWeddingOrganizer
+                                            ? WoDesignTokens.primaryAccent
+                                            : const Color(0xFF8B5CF6)))),
                             trailing: KreavanaAiBadge(
                               isDark: isDark,
                               isBlueTheme: _isCompany || _isEventOrganizer,

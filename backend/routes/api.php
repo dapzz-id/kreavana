@@ -179,6 +179,18 @@ Route::middleware(['auth:api', 'user.not_suspended'])->group(function () {
         Route::put('agency-profile', [\App\Http\Controllers\EoAgencyController::class, 'update']);
     });
 
+    // Videographer Production Suite Profile (Rig/Gear, Output Formats, Niches, Areas & Workspace)
+    Route::prefix('videographer')->group(function () {
+        Route::get('studio-profile', [\App\Http\Controllers\VideographerStudioController::class, 'show']);
+        Route::put('studio-profile', [\App\Http\Controllers\VideographerStudioController::class, 'update']);
+    });
+
+    // Wedding Organizer Atelier Profile (Styles, Guest Scale, Service Types, Areas & Command Center)
+    Route::prefix('wo')->group(function () {
+        Route::get('atelier-profile', [\App\Http\Controllers\WoAtelierController::class, 'show']);
+        Route::put('atelier-profile', [\App\Http\Controllers\WoAtelierController::class, 'update']);
+    });
+
     // Public User Profile
     Route::get('users/{id}/profile', [ProfileController::class, 'getPublicProfile'])
         ->withoutMiddleware(\App\Http\Middleware\ValidateJti::class);

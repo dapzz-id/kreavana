@@ -325,18 +325,18 @@ class CreatorServiceData {
     ),
     'video_galeri': CreatorServiceData(
       key: 'video_galeri',
-      title: 'Galeri Video',
-      subtitle: 'Karya video & film terbaik',
-      icon: Icons.videocam_outlined,
-      gradient: [Color(0xFF6D28D9), Color(0xFF7C3AED), Color(0xFF8B5CF6)],
+      title: 'Showreel & Galeri',
+      subtitle: 'Karya showreel, video komersial & film terbaik',
+      icon: Icons.video_library_outlined,
+      gradient: [Color(0xFF881337), Color(0xFFBE123C), Color(0xFFE11D48)],
       isGrid: true,
     ),
     'video_booking': CreatorServiceData(
       key: 'video_booking',
-      title: 'Booking & Jadwal',
-      subtitle: 'Kelola jadwal produksi video',
+      title: 'Jadwal Syuting',
+      subtitle: 'Kelola jadwal produksi dan call sheet syuting',
       icon: Icons.calendar_today_outlined,
-      gradient: [Color(0xFF6D28D9), Color(0xFF7C3AED), Color(0xFF8B5CF6)],
+      gradient: [Color(0xFF881337), Color(0xFFBE123C), Color(0xFFE11D48)],
       actionLabel: 'Konfirmasi Booking',
     ),
     'video_paket': CreatorServiceData(
@@ -344,16 +344,16 @@ class CreatorServiceData {
       title: 'Paket Harga',
       subtitle: 'Produksi video sesuai kebutuhan',
       icon: Icons.payments_outlined,
-      gradient: [Color(0xFF6D28D9), Color(0xFF7C3AED), Color(0xFF8B5CF6)],
+      gradient: [Color(0xFF881337), Color(0xFFBE123C), Color(0xFFE11D48)],
       actionLabel: 'Pilih Paket',
     ),
     // ─── Editor ────────────────────────────────────────────────────
     'video_equipment': CreatorServiceData(
       key: 'video_equipment',
-      title: 'Equipment',
-      subtitle: 'Peralatan produksi yang dimiliki',
-      icon: Icons.videocam_outlined,
-      gradient: [Color(0xFF6D28D9), Color(0xFF7C3AED), Color(0xFF8B5CF6)],
+      title: 'Equipment & Rig',
+      subtitle: 'Kamera cinema, gimbal, audio & lighting produksi',
+      icon: Icons.video_settings_outlined,
+      gradient: [Color(0xFF881337), Color(0xFFBE123C), Color(0xFFE11D48)],
     ),
     'edit_portofolio': CreatorServiceData(
       key: 'edit_portofolio',
@@ -485,33 +485,33 @@ class CreatorServiceData {
     'wo_paket': CreatorServiceData(
       key: 'wo_paket',
       title: 'Paket Pernikahan',
-      subtitle: 'Paket pernikahan lengkap',
+      subtitle: 'Paket pernikahan lengkap & transparan',
       icon: Icons.favorite_outline,
-      gradient: [Color(0xFF6D28D9), Color(0xFF7C3AED), Color(0xFF8B5CF6)],
+      gradient: [Color(0xFF115E59), Color(0xFF0F766E), Color(0xFF14B8A6)],
       actionLabel: 'Pilih Paket',
     ),
     'wo_jadwal': CreatorServiceData(
       key: 'wo_jadwal',
-      title: 'Jadwal Event',
-      subtitle: 'Jadwal pernikahan yang ditangani',
+      title: 'Jadwal Akad & Resepsi',
+      subtitle: 'Jadwal pernikahan dan gladi resik yang ditangani',
       icon: Icons.calendar_today_outlined,
-      gradient: [Color(0xFF6D28D9), Color(0xFF7C3AED), Color(0xFF8B5CF6)],
+      gradient: [Color(0xFF115E59), Color(0xFF0F766E), Color(0xFF14B8A6)],
       actionLabel: 'Kelola Jadwal',
     ),
     'wo_vendor': CreatorServiceData(
       key: 'wo_vendor',
       title: 'Vendor Partner',
-      subtitle: 'Jaringan vendor tepercaya',
+      subtitle: 'Jaringan vendor pernikahan tepercaya',
       icon: Icons.handshake_outlined,
-      gradient: [Color(0xFF6D28D9), Color(0xFF7C3AED), Color(0xFF8B5CF6)],
+      gradient: [Color(0xFF115E59), Color(0xFF0F766E), Color(0xFF14B8A6)],
     ),
     // ─── Event Organizer ───────────────────────────────────────────
     'wo_timeline': CreatorServiceData(
       key: 'wo_timeline',
       title: 'Timeline WO',
-      subtitle: 'Alur kerja pernikahan',
+      subtitle: 'Alur kerja persiapan hingga Hari-H pernikahan',
       icon: Icons.timeline_outlined,
-      gradient: [Color(0xFF6D28D9), Color(0xFF7C3AED), Color(0xFF8B5CF6)],
+      gradient: [Color(0xFF115E59), Color(0xFF0F766E), Color(0xFF14B8A6)],
     ),
     'eo_paket': CreatorServiceData(
       key: 'eo_paket',
@@ -1767,7 +1767,9 @@ class _CreatorServiceScreenState extends State<CreatorServiceScreen>
           ? '${item.packageSpecs!['duration_hours']} jam'
           : (item.packageSpecs?['event_duration_hours'] != null
               ? '${item.packageSpecs!['event_duration_hours']} jam'
-              : ''),
+              : (item.packageSpecs?['shoot_duration_hours'] != null
+                  ? '${item.packageSpecs!['shoot_duration_hours']} jam syuting'
+                  : '')),
       if (item.packageSpecs != null && item.packageSpecs!.isNotEmpty)
         'package_specs': jsonEncode(item.packageSpecs),
     };
@@ -7677,6 +7679,23 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet>
   bool _eoIncludesVenue = false;
   bool _eoIncludesSoundLighting = true;
   bool _eoIncludesMcTalent = false;
+  int _videoShootHours = 6;
+  int _videoFinalMinutes = 5;
+  String _videoResolution = '4K UHD';
+  int _videoDeliveryDays = 7;
+  int _videoRevisionsCount = 2;
+  bool _videoIncludesColorGrading = true;
+  bool _videoIncludesDrone = false;
+  bool _videoIncludesVerticalReels = true;
+  bool _videoIncludesRawFootage = false;
+  int _woGuestCapacity = 300;
+  int _woCrewCount = 6;
+  String _woServiceScope = 'Full Planning & Konsep';
+  bool _woIncludesMua = true;
+  bool _woIncludesDecor = true;
+  bool _woIncludesDocumentation = true;
+  bool _woIncludesCatering = false;
+  bool _woIncludesMc = true;
   IconData? _formIcon;
   PlatformFile? _formThumbnailFile;
   Uint8List? _formThumbnailBytes;
@@ -10944,7 +10963,30 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet>
                                                                     'includes_sound_lighting': _eoIncludesSoundLighting,
                                                                     'includes_mc_talent': _eoIncludesMcTalent,
                                                                   }
-                                                                : null);
+                                                                : (widget.data.key == 'video_paket'
+                                                                    ? <String, dynamic>{
+                                                                        'shoot_duration_hours': _videoShootHours,
+                                                                        'final_video_minutes': _videoFinalMinutes,
+                                                                        'resolution': _videoResolution,
+                                                                        'delivery_days': _videoDeliveryDays,
+                                                                        'revisions_count': _videoRevisionsCount,
+                                                                        'includes_color_grading': _videoIncludesColorGrading,
+                                                                        'includes_drone': _videoIncludesDrone,
+                                                                        'includes_vertical_reels': _videoIncludesVerticalReels,
+                                                                        'includes_raw_footage': _videoIncludesRawFootage,
+                                                                      }
+                                                                    : (widget.data.key == 'wo_paket'
+                                                                        ? <String, dynamic>{
+                                                                            'guest_capacity': _woGuestCapacity,
+                                                                            'wo_crew_count': _woCrewCount,
+                                                                            'wo_service_scope': _woServiceScope,
+                                                                            'includes_mua': _woIncludesMua,
+                                                                            'includes_decor': _woIncludesDecor,
+                                                                            'includes_documentation': _woIncludesDocumentation,
+                                                                            'includes_catering': _woIncludesCatering,
+                                                                            'includes_mc_talent': _woIncludesMc,
+                                                                          }
+                                                                        : null)));
                                                        final newItem =
                                                            CreatorServiceItem(
                                                              title: finalName,
@@ -11968,7 +12010,456 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet>
           const SizedBox(height: 14),
           _buildEoPackageSpecsSection(isDark, isNew),
         ],
+        if (widget.data.key == 'video_paket') ...[
+          const SizedBox(height: 14),
+          _buildVideoPackageSpecsSection(isDark, isNew),
+        ],
+        if (widget.data.key == 'wo_paket') ...[
+          const SizedBox(height: 14),
+          _buildWoPackageSpecsSection(isDark, isNew),
+        ],
       ],
+    );
+  }
+
+  Widget _buildWoPackageSpecsSection(bool isDark, bool isNew) {
+    final specs = isNew
+        ? <String, dynamic>{
+            'guest_capacity': _woGuestCapacity,
+            'wo_crew_count': _woCrewCount,
+            'wo_service_scope': _woServiceScope,
+            'includes_mua': _woIncludesMua,
+            'includes_decor': _woIncludesDecor,
+            'includes_documentation': _woIncludesDocumentation,
+            'includes_catering': _woIncludesCatering,
+            'includes_mc_talent': _woIncludesMc,
+          }
+        : widget.item?.packageSpecs;
+
+    if (!isNew && (specs == null || specs.isEmpty)) {
+      return const SizedBox.shrink();
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF131E1D) : const Color(0xFFF7FAF9),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: _roleAccentColor.withValues(alpha: 0.25),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.favorite_outline, size: 16, color: _roleAccentColor),
+              const SizedBox(width: 6),
+              Text(
+                'Spesifikasi Paket Pernikahan',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w800,
+                  color: isDark ? Colors.white : AppTheme.textDark,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (isNew) ...[
+            Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              children: [
+                DropdownButton<int>(
+                  value: _woGuestCapacity,
+                  underline: const SizedBox.shrink(),
+                  items: const [50, 100, 300, 500, 1000]
+                      .map(
+                        (g) => DropdownMenuItem(
+                          value: g,
+                          child: Text(
+                            'Tamu: $g pax',
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) setState(() => _woGuestCapacity = v);
+                  },
+                ),
+                DropdownButton<int>(
+                  value: _woCrewCount,
+                  underline: const SizedBox.shrink(),
+                  items: const [4, 6, 8, 12, 16]
+                      .map(
+                        (c) => DropdownMenuItem(
+                          value: c,
+                          child: Text(
+                            '$c crew WO',
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) setState(() => _woCrewCount = v);
+                  },
+                ),
+                DropdownButton<String>(
+                  value: _woServiceScope,
+                  underline: const SizedBox.shrink(),
+                  items: const [
+                    'On-The-Day Crew',
+                    'Half Planning',
+                    'Full Planning & Konsep',
+                  ]
+                      .map(
+                        (s) => DropdownMenuItem(
+                          value: s,
+                          child: Text(s, style: const TextStyle(fontSize: 12)),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) setState(() => _woServiceScope = v);
+                  },
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                FilterChip(
+                  label: const Text('MUA & Busana', style: TextStyle(fontSize: 11.5)),
+                  selected: _woIncludesMua,
+                  onSelected: (v) => setState(() => _woIncludesMua = v),
+                ),
+                FilterChip(
+                  label: const Text('Dekorasi Pelaminan', style: TextStyle(fontSize: 11.5)),
+                  selected: _woIncludesDecor,
+                  onSelected: (v) => setState(() => _woIncludesDecor = v),
+                ),
+                FilterChip(
+                  label: const Text('Foto & Video', style: TextStyle(fontSize: 11.5)),
+                  selected: _woIncludesDocumentation,
+                  onSelected: (v) => setState(() => _woIncludesDocumentation = v),
+                ),
+                FilterChip(
+                  label: const Text('Katering', style: TextStyle(fontSize: 11.5)),
+                  selected: _woIncludesCatering,
+                  onSelected: (v) => setState(() => _woIncludesCatering = v),
+                ),
+                FilterChip(
+                  label: const Text('MC & Hiburan', style: TextStyle(fontSize: 11.5)),
+                  selected: _woIncludesMc,
+                  onSelected: (v) => setState(() => _woIncludesMc = v),
+                ),
+              ],
+            ),
+          ] else ...[
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                if (specs!['guest_capacity'] != null)
+                  Chip(
+                    label: Text(
+                      '${specs['guest_capacity']} tamu',
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                  ),
+                if (specs['wo_crew_count'] != null)
+                  Chip(
+                    label: Text(
+                      '${specs['wo_crew_count']} crew WO',
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                  ),
+                if (specs['wo_service_scope'] != null)
+                  Chip(
+                    label: Text(
+                      specs['wo_service_scope'].toString(),
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                  ),
+                if (specs['includes_mua'] == true)
+                  const Chip(label: Text('MUA & Busana', style: TextStyle(fontSize: 11))),
+                if (specs['includes_decor'] == true)
+                  const Chip(label: Text('Dekorasi', style: TextStyle(fontSize: 11))),
+                if (specs['includes_documentation'] == true)
+                  const Chip(label: Text('Foto & Video', style: TextStyle(fontSize: 11))),
+                if (specs['includes_catering'] == true)
+                  const Chip(label: Text('Katering', style: TextStyle(fontSize: 11))),
+                if (specs['includes_mc_talent'] == true)
+                  const Chip(label: Text('MC & Hiburan', style: TextStyle(fontSize: 11))),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildVideoPackageSpecsSection(bool isDark, bool isNew) {
+    final specs = isNew
+        ? <String, dynamic>{
+            'shoot_duration_hours': _videoShootHours,
+            'final_video_minutes': _videoFinalMinutes,
+            'resolution': _videoResolution,
+            'delivery_days': _videoDeliveryDays,
+            'revisions_count': _videoRevisionsCount,
+            'includes_color_grading': _videoIncludesColorGrading,
+            'includes_drone': _videoIncludesDrone,
+            'includes_vertical_reels': _videoIncludesVerticalReels,
+            'includes_raw_footage': _videoIncludesRawFootage,
+          }
+        : widget.item?.packageSpecs;
+
+    if (!isNew && (specs == null || specs.isEmpty)) {
+      return const SizedBox.shrink();
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF1A161C) : const Color(0xFFFAF8F9),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: _roleAccentColor.withValues(alpha: 0.25),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.videocam_outlined, size: 16, color: _roleAccentColor),
+              const SizedBox(width: 6),
+              Text(
+                'Spesifikasi Paket Videografi',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w800,
+                  color: isDark ? Colors.white : AppTheme.textDark,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (isNew) ...[
+            Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              children: [
+                DropdownButton<int>(
+                  value: _videoShootHours,
+                  underline: const SizedBox.shrink(),
+                  items: const [4, 6, 8, 12]
+                      .map(
+                        (h) => DropdownMenuItem(
+                          value: h,
+                          child: Text(
+                            'Syuting: $h jam',
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) setState(() => _videoShootHours = v);
+                  },
+                ),
+                DropdownButton<int>(
+                  value: _videoFinalMinutes,
+                  underline: const SizedBox.shrink(),
+                  items: const [1, 3, 5, 15, 30]
+                      .map(
+                        (m) => DropdownMenuItem(
+                          value: m,
+                          child: Text(
+                            'Final: $m menit',
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) setState(() => _videoFinalMinutes = v);
+                  },
+                ),
+                DropdownButton<String>(
+                  value: _videoResolution,
+                  underline: const SizedBox.shrink(),
+                  items: const ['1080p Full HD', '4K UHD', '4K 60fps Cinema']
+                      .map(
+                        (r) => DropdownMenuItem(
+                          value: r,
+                          child: Text(r, style: const TextStyle(fontSize: 12)),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) setState(() => _videoResolution = v);
+                  },
+                ),
+                DropdownButton<int>(
+                  value: _videoDeliveryDays,
+                  underline: const SizedBox.shrink(),
+                  items: const [3, 7, 14, 21]
+                      .map(
+                        (d) => DropdownMenuItem(
+                          value: d,
+                          child: Text(
+                            'SLA: H+$d',
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) setState(() => _videoDeliveryDays = v);
+                  },
+                ),
+                DropdownButton<int>(
+                  value: _videoRevisionsCount,
+                  underline: const SizedBox.shrink(),
+                  items: const [1, 2, 3, 5]
+                      .map(
+                        (r) => DropdownMenuItem(
+                          value: r,
+                          child: Text(
+                            '${r}x revisi',
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) setState(() => _videoRevisionsCount = v);
+                  },
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                FilterChip(
+                  label: const Text(
+                    'Color Grading Cinema',
+                    style: TextStyle(fontSize: 11.5),
+                  ),
+                  selected: _videoIncludesColorGrading,
+                  onSelected: (v) =>
+                      setState(() => _videoIncludesColorGrading = v),
+                ),
+                FilterChip(
+                  label: const Text(
+                    'Drone Aerial',
+                    style: TextStyle(fontSize: 11.5),
+                  ),
+                  selected: _videoIncludesDrone,
+                  onSelected: (v) => setState(() => _videoIncludesDrone = v),
+                ),
+                FilterChip(
+                  label: const Text(
+                    'Vertical Reels (9:16)',
+                    style: TextStyle(fontSize: 11.5),
+                  ),
+                  selected: _videoIncludesVerticalReels,
+                  onSelected: (v) =>
+                      setState(() => _videoIncludesVerticalReels = v),
+                ),
+                FilterChip(
+                  label: const Text(
+                    'Include Raw Footage',
+                    style: TextStyle(fontSize: 11.5),
+                  ),
+                  selected: _videoIncludesRawFootage,
+                  onSelected: (v) =>
+                      setState(() => _videoIncludesRawFootage = v),
+                ),
+              ],
+            ),
+          ] else ...[
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                if (specs!['shoot_duration_hours'] != null)
+                  Chip(
+                    label: Text(
+                      '${specs['shoot_duration_hours']} jam syuting',
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                  ),
+                if (specs['final_video_minutes'] != null)
+                  Chip(
+                    label: Text(
+                      'Final ${specs['final_video_minutes']} menit',
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                  ),
+                if (specs['resolution'] != null)
+                  Chip(
+                    label: Text(
+                      specs['resolution'].toString(),
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                  ),
+                if (specs['delivery_days'] != null)
+                  Chip(
+                    label: Text(
+                      'SLA H+${specs['delivery_days']}',
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                  ),
+                if (specs['revisions_count'] != null)
+                  Chip(
+                    label: Text(
+                      '${specs['revisions_count']}x revisi',
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                  ),
+                if (specs['includes_color_grading'] == true)
+                  const Chip(
+                    label: Text(
+                      'Color Grading Cinema',
+                      style: TextStyle(fontSize: 11),
+                    ),
+                  ),
+                if (specs['includes_drone'] == true)
+                  const Chip(
+                    label: Text(
+                      'Drone Aerial',
+                      style: TextStyle(fontSize: 11),
+                    ),
+                  ),
+                if (specs['includes_vertical_reels'] == true)
+                  const Chip(
+                    label: Text(
+                      'Vertical Reels (9:16)',
+                      style: TextStyle(fontSize: 11),
+                    ),
+                  ),
+                if (specs['includes_raw_footage'] == true)
+                  const Chip(
+                    label: Text(
+                      'Include Raw Footage',
+                      style: TextStyle(fontSize: 11),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ],
+      ),
     );
   }
 
