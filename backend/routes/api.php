@@ -197,6 +197,12 @@ Route::middleware(['auth:api', 'user.not_suspended'])->group(function () {
         Route::put('academic-profile', [\App\Http\Controllers\InstitutionAcademicController::class, 'update']);
     });
 
+    // Editor Post-Production Suite Profile (Software, Specialties, Turnaround SLA, Output Formats & Queue)
+    Route::prefix('editor')->group(function () {
+        Route::get('studio-profile', [\App\Http\Controllers\EditorStudioController::class, 'show']);
+        Route::put('studio-profile', [\App\Http\Controllers\EditorStudioController::class, 'update']);
+    });
+
     // Public User Profile
     Route::get('users/{id}/profile', [ProfileController::class, 'getPublicProfile'])
         ->withoutMiddleware(\App\Http\Middleware\ValidateJti::class);

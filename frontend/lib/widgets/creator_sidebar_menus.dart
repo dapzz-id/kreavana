@@ -266,12 +266,12 @@ class CreatorSidebarMenus {
           ),
           CreatorSidebarMenuEntry(
             icon: Icons.list_alt_outlined,
-            label: 'Antrian Kerja',
+            label: 'Antrean Edit',
             serviceKey: 'edit_antrian',
           ),
           CreatorSidebarMenuEntry(
             icon: Icons.payments_outlined,
-            label: 'Daftar Harga',
+            label: 'Paket & Tarif Edit',
             serviceKey: 'edit_harga',
           ),
           CreatorSidebarMenuEntry(

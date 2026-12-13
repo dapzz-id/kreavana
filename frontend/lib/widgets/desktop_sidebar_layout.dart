@@ -27,6 +27,7 @@ import '../features/dashboard/widgets/photographer_design_tokens.dart';
 import '../features/dashboard/widgets/videographer_design_tokens.dart';
 import '../features/dashboard/widgets/wo_design_tokens.dart';
 import '../features/dashboard/widgets/institution_design_tokens.dart';
+import '../features/dashboard/widgets/editor_design_tokens.dart';
 
 class DesktopSidebarLayout extends StatefulWidget {
   final Widget child;
@@ -116,6 +117,7 @@ class _DesktopSidebarLayoutState extends State<DesktopSidebarLayout> {
   bool get _isPhotographer => PhotographerDesignTokens.isPhotographer(widget.user);
   bool get _isVideographer => VideographerDesignTokens.isVideographer(widget.user);
   bool get _isWeddingOrganizer => WoDesignTokens.isWeddingOrganizer(widget.user);
+  bool get _isEditor => EditorDesignTokens.isEditor(widget.user);
 
   bool get _isCompany {
     final sub = CreatorSidebarMenus.normalizeSubRole(widget.user.subRole);
@@ -1368,7 +1370,9 @@ class _DesktopSidebarLayoutState extends State<DesktopSidebarLayout> {
                               ? (isDark ? WoDesignTokens.bgDark : Colors.white)
                               : (_isSchool
                                   ? (isDark ? InstitutionDesignTokens.bgDark : Colors.white)
-                                  : (isDark ? const Color(0xFF141221) : Colors.white))))),
+                                  : (_isEditor
+                                      ? (isDark ? EditorDesignTokens.bgDark : Colors.white)
+                                      : (isDark ? const Color(0xFF141221) : Colors.white)))))),
               border: Border(
                 right: BorderSide(
                   color: _isEventOrganizer
@@ -1381,9 +1385,11 @@ class _DesktopSidebarLayoutState extends State<DesktopSidebarLayout> {
                                   ? WoDesignTokens.cardBorder(isDark)
                                   : (_isSchool
                                       ? InstitutionDesignTokens.cardBorder(isDark)
-                                      : (isDark
-                                          ? const Color(0xFF2D2A3E)
-                                          : Colors.grey.shade200))))),
+                                      : (_isEditor
+                                          ? EditorDesignTokens.cardBorder(isDark)
+                                          : (isDark
+                                              ? const Color(0xFF2D2A3E)
+                                              : Colors.grey.shade200)))))),
                   width: 1,
                 ),
               ),
@@ -1551,7 +1557,9 @@ class _DesktopSidebarLayoutState extends State<DesktopSidebarLayout> {
                                             ? WoDesignTokens.primaryAccent
                                             : (_isSchool
                                                 ? InstitutionDesignTokens.primaryAccent
-                                                : const Color(0xFF8B5CF6))))),
+                                                : (_isEditor
+                                                    ? EditorDesignTokens.primaryAccent
+                                                    : const Color(0xFF8B5CF6)))))),
                             trailing: KreavanaAiBadge(
                               isDark: isDark,
                               isBlueTheme: _isCompany || _isEventOrganizer,

@@ -112,6 +112,10 @@ class CreatorServiceController extends Controller
             'package_specs.includes_decor' => 'nullable|boolean',
             'package_specs.includes_documentation' => 'nullable|boolean',
             'package_specs.includes_catering' => 'nullable|boolean',
+            'package_specs.edit_media_type' => 'nullable|string|in:Video Short-Form,Video Long-Form,Foto Retouch & Color,Audio / Podcast',
+            'package_specs.includes_subtitles' => 'nullable|boolean',
+            'package_specs.includes_licensed_audio' => 'nullable|boolean',
+            'package_specs.includes_project_file' => 'nullable|boolean',
         ]);
 
         if ($request->hasFile('thumbnail')) {
@@ -264,6 +268,10 @@ class CreatorServiceController extends Controller
             'package_specs.includes_decor' => 'nullable|boolean',
             'package_specs.includes_documentation' => 'nullable|boolean',
             'package_specs.includes_catering' => 'nullable|boolean',
+            'package_specs.edit_media_type' => 'nullable|string|in:Video Short-Form,Video Long-Form,Foto Retouch & Color,Audio / Podcast',
+            'package_specs.includes_subtitles' => 'nullable|boolean',
+            'package_specs.includes_licensed_audio' => 'nullable|boolean',
+            'package_specs.includes_project_file' => 'nullable|boolean',
             ...($isCreatorPackage ? [] : ['status' => 'sometimes|required|in:active,inactive']),
         ]);
 
