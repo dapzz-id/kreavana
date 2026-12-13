@@ -68,8 +68,9 @@ class DashboardController extends Controller
         $overview = $this->dashboardService->getClientDashboardOverview($userId, $roleType);
 
         if ($user && $this->eoDashboardService->isEventOrganizer($user)) {
-            $eoSummary = $this->eoDashboardService->getSummaryForUser($user);
-            $overview['summary'] = array_merge($overview['summary'] ?? [], $eoSummary);
+            $eoWorkspace = $this->eoDashboardService->getWorkspaceForUser($user);
+            $overview['summary'] = array_merge($overview['summary'] ?? [], $eoWorkspace['summary']);
+            $overview['eo_workspace'] = $eoWorkspace;
         }
 
         if ($user && $this->photographerDashboardService->isPhotographer($user)) {

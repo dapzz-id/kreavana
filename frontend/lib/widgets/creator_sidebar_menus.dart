@@ -446,7 +446,7 @@ class CreatorSidebarMenus {
           ),
           CreatorSidebarMenuEntry(
             icon: Icons.calendar_today_outlined,
-            label: 'Jadwal Event',
+            label: 'Jadwal & Rundown',
             serviceKey: 'eo_jadwal',
           ),
           CreatorSidebarMenuEntry(

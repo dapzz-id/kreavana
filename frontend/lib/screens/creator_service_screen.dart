@@ -518,15 +518,15 @@ class CreatorServiceData {
       title: 'Paket Event',
       subtitle: 'Paket penyelenggaraan event profesional',
       icon: Icons.festival_outlined,
-      gradient: [Color(0xFF6D28D9), Color(0xFF7C3AED), Color(0xFF8B5CF6)],
+      gradient: [Color(0xFF1D4ED8), Color(0xFF2563EB), Color(0xFF3B82F6)],
       actionLabel: 'Buat Paket Baru',
     ),
     'eo_jadwal': CreatorServiceData(
       key: 'eo_jadwal',
-      title: 'Jadwal Event',
-      subtitle: 'Jadwal dan agenda acara yang ditangani',
+      title: 'Jadwal & Rundown',
+      subtitle: 'Jadwal dan rundown acara yang ditangani',
       icon: Icons.calendar_today_outlined,
-      gradient: [Color(0xFF6D28D9), Color(0xFF7C3AED), Color(0xFF8B5CF6)],
+      gradient: [Color(0xFF1D4ED8), Color(0xFF2563EB), Color(0xFF3B82F6)],
       actionLabel: 'Tambah Jadwal',
       items: [
         CreatorServiceItem(
@@ -563,7 +563,7 @@ class CreatorServiceData {
       title: 'Vendor Partner',
       subtitle: 'Jaringan mitra vendor panggung, sound, lighting, dan katering',
       icon: Icons.handshake_outlined,
-      gradient: [Color(0xFF6D28D9), Color(0xFF7C3AED), Color(0xFF8B5CF6)],
+      gradient: [Color(0xFF1D4ED8), Color(0xFF2563EB), Color(0xFF3B82F6)],
       actionLabel: 'Tambah Vendor',
       items: [
         CreatorServiceItem(
@@ -610,7 +610,7 @@ class CreatorServiceData {
       title: 'Timeline EO',
       subtitle: 'Alur kerja dan tahapan produksi penyelenggaraan event profesional',
       icon: Icons.timeline_outlined,
-      gradient: [Color(0xFF6D28D9), Color(0xFF7C3AED), Color(0xFF8B5CF6)],
+      gradient: [Color(0xFF1D4ED8), Color(0xFF2563EB), Color(0xFF3B82F6)],
       actionLabel: 'Tambah Tahapan',
       items: [
         CreatorServiceItem(
@@ -1765,7 +1765,9 @@ class _CreatorServiceScreenState extends State<CreatorServiceScreen>
       'price': price,
       'duration_info': item.packageSpecs?['duration_hours'] != null
           ? '${item.packageSpecs!['duration_hours']} jam'
-          : '',
+          : (item.packageSpecs?['event_duration_hours'] != null
+              ? '${item.packageSpecs!['event_duration_hours']} jam'
+              : ''),
       if (item.packageSpecs != null && item.packageSpecs!.isNotEmpty)
         'package_specs': jsonEncode(item.packageSpecs),
     };
@@ -2459,7 +2461,7 @@ class _CreatorServiceScreenState extends State<CreatorServiceScreen>
   Widget _buildEoHeader(CreatorServiceData data, bool isDark, bool isDesktop) {
     final titleText = switch (data.key) {
       'eo_paket' => 'Kelola Penawaran Event',
-      'eo_jadwal' => 'Jadwal & Agenda Event',
+      'eo_jadwal' => 'Jadwal & Rundown Event',
       'eo_vendor' => 'Vendor Partner & Mitra',
       'eo_timeline' => 'Timeline & Progres EO',
       _ => data.title,
@@ -7489,7 +7491,8 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet>
     );
   }
 
-  void _handleEoSubmit({required bool isNew}) {
+  Future<void> _handleEoSubmit({required bool isNew}) async {
+    if (_isSubmitting) return;
     if (_formName.trim().isEmpty) {
       AppSnackbar.warning(
         context,
@@ -7499,15 +7502,25 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet>
       return;
     }
     String? effectiveThumbUrl;
-    if (_formThumbnailBytes != null) {
+    if (_formImageUrl.trim().isNotEmpty) {
+      effectiveThumbUrl = _formImageUrl.trim();
+    } else if (_formThumbnailBytes != null) {
       final mime = _formThumbnailFile?.extension == 'png'
           ? 'image/png'
           : 'image/jpeg';
       effectiveThumbUrl =
           'data:$mime;base64,${base64Encode(_formThumbnailBytes!)}';
-    } else if (_formImageUrl.trim().isNotEmpty) {
-      effectiveThumbUrl = _formImageUrl.trim();
     }
+    final eoSpecs = widget.data.key == 'eo_paket'
+        ? <String, dynamic>{
+            'guest_capacity': _eoGuestCapacity,
+            'crew_count': _eoCrewCount,
+            'event_duration_hours': _eoDurationHours,
+            'includes_venue': _eoIncludesVenue,
+            'includes_sound_lighting': _eoIncludesSoundLighting,
+            'includes_mc_talent': _eoIncludesMcTalent,
+          }
+        : null;
     final newItem = CreatorServiceItem(
       title: _formName.trim(),
       subtitle: _formDesc.trim().isEmpty
@@ -7522,7 +7535,33 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet>
           : (widget.data.key == 'eo_timeline' ? '0%' : '-'),
       active: true,
       thumbnailUrl: effectiveThumbUrl,
+      packageSpecs: eoSpecs,
     );
+    if (widget.onSubmitCreatorPackage != null) {
+      setState(() => _isSubmitting = true);
+      final error = await widget.onSubmitCreatorPackage!(
+        newItem,
+        _formThumbnailFile,
+        _formThumbnailBytes,
+      );
+      if (!mounted) return;
+      setState(() => _isSubmitting = false);
+      if (error != null) {
+        AppSnackbar.error(
+          context,
+          error,
+          title: 'Pengajuan Gagal',
+        );
+        return;
+      }
+      Navigator.pop(context);
+      AppSnackbar.success(
+        context,
+        '"${_formName.trim()}" masuk antrean review admin.',
+        title: 'Menunggu Review',
+      );
+      return;
+    }
     widget.onAddItem?.call(newItem);
     Navigator.pop(context);
     AppSnackbar.success(
@@ -7632,6 +7671,12 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet>
   int _photoDeliveryDays = 5;
   bool _photoIncludesRaw = false;
   bool _photoIncludesAlbum = false;
+  int _eoGuestCapacity = 200;
+  int _eoCrewCount = 6;
+  int _eoDurationHours = 8;
+  bool _eoIncludesVenue = false;
+  bool _eoIncludesSoundLighting = true;
+  bool _eoIncludesMcTalent = false;
   IconData? _formIcon;
   PlatformFile? _formThumbnailFile;
   Uint8List? _formThumbnailBytes;
@@ -10882,15 +10927,24 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet>
                                                                        null
                                                                    ? 'data:image/png;base64,${base64Encode(_formThumbnailBytes!)}'
                                                                    : null);
-                                                       final photoSpecs = widget.data.key == 'foto_paket'
-                                                           ? <String, dynamic>{
-                                                               'duration_hours': _photoDurationHours,
-                                                               'edited_photos_count': _photoEditedCount,
-                                                               'delivery_days': _photoDeliveryDays,
-                                                               'includes_raw': _photoIncludesRaw,
-                                                               'includes_print_album': _photoIncludesAlbum,
-                                                             }
-                                                           : null;
+                                                        final photoSpecs = widget.data.key == 'foto_paket'
+                                                            ? <String, dynamic>{
+                                                                'duration_hours': _photoDurationHours,
+                                                                'edited_photos_count': _photoEditedCount,
+                                                                'delivery_days': _photoDeliveryDays,
+                                                                'includes_raw': _photoIncludesRaw,
+                                                                'includes_print_album': _photoIncludesAlbum,
+                                                              }
+                                                            : (widget.data.key == 'eo_paket'
+                                                                ? <String, dynamic>{
+                                                                    'guest_capacity': _eoGuestCapacity,
+                                                                    'crew_count': _eoCrewCount,
+                                                                    'event_duration_hours': _eoDurationHours,
+                                                                    'includes_venue': _eoIncludesVenue,
+                                                                    'includes_sound_lighting': _eoIncludesSoundLighting,
+                                                                    'includes_mc_talent': _eoIncludesMcTalent,
+                                                                  }
+                                                                : null);
                                                        final newItem =
                                                            CreatorServiceItem(
                                                              title: finalName,
@@ -11910,7 +11964,202 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet>
           const SizedBox(height: 14),
           _buildPhotoPackageSpecsSection(isDark, isNew),
         ],
+        if (widget.data.key == 'eo_paket') ...[
+          const SizedBox(height: 14),
+          _buildEoPackageSpecsSection(isDark, isNew),
+        ],
       ],
+    );
+  }
+
+  Widget _buildEoPackageSpecsSection(bool isDark, bool isNew) {
+    final specs = isNew
+        ? <String, dynamic>{
+            'guest_capacity': _eoGuestCapacity,
+            'crew_count': _eoCrewCount,
+            'event_duration_hours': _eoDurationHours,
+            'includes_venue': _eoIncludesVenue,
+            'includes_sound_lighting': _eoIncludesSoundLighting,
+            'includes_mc_talent': _eoIncludesMcTalent,
+          }
+        : widget.item?.packageSpecs;
+
+    if (!isNew && (specs == null || specs.isEmpty)) {
+      return const SizedBox.shrink();
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF181528) : const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: _roleAccentColor.withValues(alpha: 0.25),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.festival_outlined, size: 16, color: _roleAccentColor),
+              const SizedBox(width: 6),
+              Text(
+                'Spesifikasi Paket Event',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w800,
+                  color: isDark ? Colors.white : AppTheme.textDark,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (isNew) ...[
+            Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              children: [
+                DropdownButton<int>(
+                  value: _eoGuestCapacity,
+                  underline: const SizedBox.shrink(),
+                  items: const [50, 100, 200, 500, 1000, 2000]
+                      .map(
+                        (cap) => DropdownMenuItem(
+                          value: cap,
+                          child: Text(
+                            'Kapasitas: $cap tamu',
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) setState(() => _eoGuestCapacity = v);
+                  },
+                ),
+                DropdownButton<int>(
+                  value: _eoCrewCount,
+                  underline: const SizedBox.shrink(),
+                  items: const [3, 6, 10, 15, 25, 40]
+                      .map(
+                        (c) => DropdownMenuItem(
+                          value: c,
+                          child: Text(
+                            '$c kru inti',
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) setState(() => _eoCrewCount = v);
+                  },
+                ),
+                DropdownButton<int>(
+                  value: _eoDurationHours,
+                  underline: const SizedBox.shrink(),
+                  items: const [4, 6, 8, 12, 24]
+                      .map(
+                        (h) => DropdownMenuItem(
+                          value: h,
+                          child: Text(
+                            'Durasi: $h jam',
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) setState(() => _eoDurationHours = v);
+                  },
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                FilterChip(
+                  label: const Text(
+                    'Termasuk Venue',
+                    style: TextStyle(fontSize: 11.5),
+                  ),
+                  selected: _eoIncludesVenue,
+                  onSelected: (v) => setState(() => _eoIncludesVenue = v),
+                ),
+                FilterChip(
+                  label: const Text(
+                    'Sound & Lighting',
+                    style: TextStyle(fontSize: 11.5),
+                  ),
+                  selected: _eoIncludesSoundLighting,
+                  onSelected: (v) =>
+                      setState(() => _eoIncludesSoundLighting = v),
+                ),
+                FilterChip(
+                  label: const Text(
+                    'MC / Talent',
+                    style: TextStyle(fontSize: 11.5),
+                  ),
+                  selected: _eoIncludesMcTalent,
+                  onSelected: (v) => setState(() => _eoIncludesMcTalent = v),
+                ),
+              ],
+            ),
+          ] else ...[
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                if (specs!['guest_capacity'] != null)
+                  Chip(
+                    label: Text(
+                      'Kapasitas ${specs['guest_capacity']} tamu',
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                  ),
+                if (specs['crew_count'] != null)
+                  Chip(
+                    label: Text(
+                      '${specs['crew_count']} kru inti',
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                  ),
+                if (specs['event_duration_hours'] != null)
+                  Chip(
+                    label: Text(
+                      '${specs['event_duration_hours']} jam acara',
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                  ),
+                if (specs['includes_venue'] == true)
+                  const Chip(
+                    label: Text(
+                      'Termasuk Venue',
+                      style: TextStyle(fontSize: 11),
+                    ),
+                  ),
+                if (specs['includes_sound_lighting'] == true)
+                  const Chip(
+                    label: Text(
+                      'Sound & Lighting',
+                      style: TextStyle(fontSize: 11),
+                    ),
+                  ),
+                if (specs['includes_mc_talent'] == true)
+                  const Chip(
+                    label: Text(
+                      'Termasuk MC / Talent',
+                      style: TextStyle(fontSize: 11),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ],
+      ),
     );
   }
 

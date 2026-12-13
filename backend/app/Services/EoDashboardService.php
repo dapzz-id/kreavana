@@ -145,4 +145,180 @@ class EoDashboardService
             'estimated_expenses' => 'Rp ' . number_format($managedBudgetRaw, 0, ',', '.'),
         ];
     }
+
+    /**
+     * Compute full Event Organizer Command Center workspace payload from real database tables:
+     * countdowns, crew slot readiness, pending vendor proposals, escrow cashflow breakdown, & agency profile.
+     *
+     * @return array<string, mixed>
+     */
+    public function getWorkspaceForUser(User $user): array
+    {
+        $userId = (string) $user->id;
+        $today = \Carbon\Carbon::today();
+        $baseSummary = $this->getSummaryForUser($user);
+
+        $ownedOpportunities = Opportunity::with(['requirements', 'applications.creator:id,name,username,avatar_url,sub_role'])
+            ->where('posted_by', $userId)
+            ->orderByRaw('CASE WHEN event_date IS NULL THEN 1 ELSE 0 END, event_date ASC')
+            ->get();
+
+        $eventCommandList = [];
+        $pendingProposals = [];
+        $unfilledCrewTotal = 0;
+        $nearestDays = null;
+        $nearestTitle = null;
+
+        foreach ($ownedOpportunities as $opp) {
+            $status = strtolower((string) $opp->status);
+            $isActiveOpp = in_array($status, ['open', 'in_progress', 'ongoing'], true);
+
+            $reqTotal = (int) $opp->requirements->sum(fn ($r) => max(1, (int) ($r->quantity ?? 1)));
+            $approvedApps = $opp->applications->filter(fn ($a) => strtolower((string) $a->status) === 'approved');
+            $pendingApps = $opp->applications->filter(fn ($a) => in_array(strtolower((string) $a->status), ['pending', 'under_consideration'], true));
+
+            $crewTotal = max($reqTotal, $approvedApps->count(), 1);
+            $crewFilled = $approvedApps->count();
+
+            if ($isActiveOpp) {
+                $unfilledCrewTotal += max(0, $crewTotal - $crewFilled);
+            }
+
+            // Compute H-X countdown from event_start_date / event_date / deadline
+            $rawDate = $opp->event_start_date ?? $opp->event_date ?? $opp->deadline;
+            $daysRemaining = null;
+            $countdownLabel = $isActiveOpp ? 'Jadwal Fleksibel' : 'Selesai';
+            if ($rawDate) {
+                try {
+                    $eventDay = \Carbon\Carbon::parse($rawDate)->startOfDay();
+                    $daysRemaining = (int) $today->diffInDays($eventDay, false);
+                    if (!$isActiveOpp) {
+                        $countdownLabel = 'Selesai';
+                    } elseif ($daysRemaining > 0) {
+                        $countdownLabel = 'H-' . $daysRemaining;
+                        if ($nearestDays === null || $daysRemaining < $nearestDays) {
+                            $nearestDays = $daysRemaining;
+                            $nearestTitle = (string) $opp->title;
+                        }
+                    } elseif ($daysRemaining === 0) {
+                        $countdownLabel = 'Hari Ini';
+                        $nearestDays = 0;
+                        $nearestTitle = (string) $opp->title;
+                    } else {
+                        $countdownLabel = $status === 'in_progress' ? 'Berjalan' : 'Lewat H+' . abs($daysRemaining);
+                    }
+                } catch (\Throwable) {
+                }
+            }
+
+            if ($isActiveOpp && count($eventCommandList) < 6) {
+                $eventCommandList[] = [
+                    'id' => (string) $opp->id,
+                    'title' => (string) $opp->title,
+                    'location' => (string) ($opp->location ?? 'Indonesia'),
+                    'status' => $status,
+                    'event_date' => $rawDate ? (string) $rawDate : null,
+                    'days_remaining' => $daysRemaining,
+                    'countdown_label' => $countdownLabel,
+                    'crew_filled' => $crewFilled,
+                    'crew_total' => $crewTotal,
+                    'pending_applicants' => $pendingApps->count(),
+                    'budget_range' => (string) ($opp->budget_range ?? ''),
+                    'escrow_status' => (string) ($opp->escrow_status ?? 'none'),
+                ];
+            }
+
+            foreach ($pendingApps as $app) {
+                if (count($pendingProposals) < 8) {
+                    $pendingProposals[] = [
+                        'application_id' => (string) $app->id,
+                        'opportunity_id' => (string) $opp->id,
+                        'opportunity_title' => (string) $opp->title,
+                        'creator_name' => (string) ($app->creator?->name ?? 'Vendor Pelamar'),
+                        'sub_role_slug' => (string) ($app->sub_role_slug ?? 'vendor'),
+                        'bid_price' => $app->bid_price !== null
+                            ? 'Rp ' . number_format((float) $app->bid_price, 0, ',', '.')
+                            : 'Negosiasi',
+                        'status' => (string) $app->status,
+                        'created_at' => $app->created_at?->toIso8601String(),
+                    ];
+                }
+            }
+        }
+
+        // Running contracts & Escrow cashflow breakdown
+        $contracts = JobContract::with(['creator:id,name', 'client:id,name'])
+            ->where(function ($q) use ($userId) {
+                $q->where('client_id', $userId)->orWhere('creator_id', $userId);
+            })
+            ->latest()
+            ->get();
+
+        $validContracts = $contracts->filter(function (JobContract $c) {
+            $cs = $c->contract_status instanceof \BackedEnum ? $c->contract_status->value : strtolower((string) $c->contract_status);
+            return !in_array($cs, ['cancelled', 'rejected'], true);
+        });
+
+        $escrowHeldAmount = 0.0;
+        $disbursedAmount = 0.0;
+        $runningContractsList = [];
+
+        foreach ($validContracts as $c) {
+            $ws = $c->work_status instanceof \BackedEnum ? $c->work_status->value : strtolower((string) $c->work_status);
+            $ps = $c->payment_status instanceof \BackedEnum ? $c->payment_status->value : strtolower((string) ($c->payment_status ?? 'unpaid'));
+            $agreed = (float) ($c->agreed_price ?? 0);
+            $escrow = (float) ($c->escrow_amount ?? 0);
+
+            if ($ws === 'completed' || $ps === 'released') {
+                $disbursedAmount += max($agreed, $escrow);
+            } elseif ($escrow > 0 || in_array($ps, ['escrow_held', 'paid'], true)) {
+                $escrowHeldAmount += ($escrow > 0 ? $escrow : $agreed);
+            }
+
+            if ($ws !== 'completed' && count($runningContractsList) < 6) {
+                $partnerName = (string) $c->client_id === $userId
+                    ? (string) ($c->creator?->name ?? 'Mitra Vendor')
+                    : (string) ($c->client?->name ?? 'Klien Event');
+                $runningContractsList[] = [
+                    'id' => (string) $c->id,
+                    'opportunity_id' => $c->opportunity_id ? (string) $c->opportunity_id : null,
+                    'title' => (string) $c->title,
+                    'partner_name' => $partnerName,
+                    'agreed_price' => 'Rp ' . number_format($agreed, 0, ',', '.'),
+                    'escrow_amount' => $escrow,
+                    'work_status' => $ws,
+                    'payment_status' => $ps,
+                    'scheduled_start_date' => $c->scheduled_start_date?->toDateString(),
+                ];
+            }
+        }
+
+        $activePackagesCount = \App\Models\CreatorService::where('creator_id', $userId)
+            ->where('status', 'active')
+            ->count();
+
+        $summary = array_merge($baseSummary, [
+            'pending_proposals_count' => count($pendingProposals),
+            'unfilled_crew_slots_count' => $unfilledCrewTotal,
+            'next_event_countdown_days' => $nearestDays,
+            'next_event_title' => $nearestTitle,
+            'escrow_held_amount' => $escrowHeldAmount,
+            'escrow_held_formatted' => 'Rp ' . number_format($escrowHeldAmount, 0, ',', '.'),
+            'disbursed_amount' => $disbursedAmount,
+            'disbursed_formatted' => 'Rp ' . number_format($disbursedAmount, 0, ',', '.'),
+            'active_packages_count' => $activePackagesCount,
+        ]);
+
+        return [
+            'summary' => $summary,
+            'event_command_list' => $eventCommandList,
+            'pending_proposals' => $pendingProposals,
+            'running_contracts' => $runningContractsList,
+            'agency_profile' => [
+                'eo_event_types' => is_array($user->eo_event_types) ? array_values($user->eo_event_types) : [],
+                'eo_audience_scale' => (string) ($user->eo_audience_scale ?? ''),
+                'eo_service_areas' => is_array($user->eo_service_areas) ? array_values($user->eo_service_areas) : [],
+            ],
+        ];
+    }
 }

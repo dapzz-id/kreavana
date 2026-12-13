@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../../models/job_contract.dart';
 import '../../../models/user_model.dart';
 import '../../../services/api_service.dart';
+import '../../../services/eo_agency_service.dart';
 import '../../../services/profile_completeness_service.dart';
 import 'eo_design_tokens.dart';
 
@@ -391,6 +392,554 @@ class _EoStatCardState extends State<_EoStatCard> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// EO Event Command Center: Tab 1 (Countdown H-X & Crew Readiness), Tab 2 (Proposals & Running Contracts).
+class EoCommandCenterSection extends StatefulWidget {
+  final bool isDark;
+  final List<Map<String, dynamic>> eventCommandList;
+  final List<Map<String, dynamic>> pendingProposals;
+  final List<Map<String, dynamic>> runningContracts;
+  final List<Map<String, dynamic>> fallbackProjectNeeds;
+  final List<JobContract> userContracts;
+  final ValueChanged<Map<String, dynamic>> onTapNeed;
+  final ValueChanged<Map<String, dynamic>> onTapProposal;
+  final VoidCallback onViewAllProjects;
+  final VoidCallback onCreateEvent;
+  final VoidCallback onFindVendor;
+
+  const EoCommandCenterSection({
+    super.key,
+    required this.isDark,
+    required this.eventCommandList,
+    required this.pendingProposals,
+    required this.runningContracts,
+    required this.fallbackProjectNeeds,
+    required this.userContracts,
+    required this.onTapNeed,
+    required this.onTapProposal,
+    required this.onViewAllProjects,
+    required this.onCreateEvent,
+    required this.onFindVendor,
+  });
+
+  @override
+  State<EoCommandCenterSection> createState() => _EoCommandCenterSectionState();
+}
+
+class _EoCommandCenterSectionState extends State<EoCommandCenterSection> {
+  int _activeTab = 0; // 0 = Countdown & Kru, 1 = Proposal & Kontrak
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = widget.isDark;
+    final events = widget.eventCommandList.isNotEmpty
+        ? widget.eventCommandList
+        : widget.fallbackProjectNeeds;
+    final combinedContracts = <Map<String, dynamic>>[
+      ...widget.runningContracts,
+      for (final c in widget.userContracts)
+        if (!widget.runningContracts.any((rc) => rc['id']?.toString() == c.id))
+          {
+            'id': c.id,
+            'title': c.title,
+            'partner_name':
+                (c.creator?['name'] ?? c.client?['name'] ?? 'Partner Vendor')
+                    .toString(),
+            'agreed_price': 'Rp ${c.agreedPrice.toStringAsFixed(0)}',
+            'work_status': c.workStatus,
+            'payment_status': c.paymentStatus,
+          },
+    ];
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: EoDesignTokens.cardDecoration(isDark),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _tabChip(
+                    index: 0,
+                    label: 'Countdown & Kesiapan Kru (${events.length})',
+                    icon: Icons.event_available_rounded,
+                  ),
+                  const SizedBox(width: 8),
+                  _tabChip(
+                    index: 1,
+                    label:
+                        'Proposal (${widget.pendingProposals.length}) & Kontrak (${combinedContracts.length})',
+                    icon: Icons.assignment_turned_in_outlined,
+                  ),
+                ],
+              ),
+              TextButton.icon(
+                onPressed: widget.onViewAllProjects,
+                style: TextButton.styleFrom(
+                  foregroundColor: EoDesignTokens.primaryBlue,
+                ),
+                icon: const Icon(Icons.open_in_new_rounded, size: 15),
+                label: const Text(
+                  'Kelola Semua Event',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          if (_activeTab == 0)
+            _buildCommandEventsTab(events, isDark)
+          else
+            _buildProposalsAndContractsTab(combinedContracts, isDark),
+        ],
+      ),
+    );
+  }
+
+  Widget _tabChip({
+    required int index,
+    required String label,
+    required IconData icon,
+  }) {
+    final selected = _activeTab == index;
+    final isDark = widget.isDark;
+    return InkWell(
+      onTap: () => setState(() => _activeTab = index),
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected
+              ? EoDesignTokens.primaryBlue
+              : (isDark ? EoDesignTokens.bgDark : EoDesignTokens.bgOffWhite),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: selected
+                ? EoDesignTokens.primaryBlue
+                : EoDesignTokens.cardBorder(isDark),
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 14,
+              color: selected
+                  ? Colors.white
+                  : EoDesignTokens.mutedColor(isDark),
+            ),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: selected
+                    ? Colors.white
+                    : EoDesignTokens.headingColor(isDark),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCommandEventsTab(
+    List<Map<String, dynamic>> events,
+    bool isDark,
+  ) {
+    if (events.isEmpty) {
+      return _emptyState(
+        icon: Icons.festival_outlined,
+        title: 'Belum Ada Event Aktif Terdaftar',
+        subtitle:
+            'Buat brief event baru untuk memantau countdown H-X, slot kru/vendor, dan anggaran escrow dalam satu Command Center.',
+        ctaLabel: 'Buat Event Baru',
+        onTap: widget.onCreateEvent,
+        isDark: isDark,
+      );
+    }
+
+    return Column(
+      children: events.take(5).map((ev) {
+        final title = (ev['title'] ?? 'Event Tanpa Judul').toString();
+        final location = (ev['location'] ?? 'Indonesia').toString();
+        final countdownLabel =
+            (ev['countdown_label'] ?? 'Jadwal Fleksibel').toString();
+        final daysRemaining = ev['days_remaining'] is num
+            ? (ev['days_remaining'] as num).toInt()
+            : null;
+        final crewFilled = (ev['crew_filled'] as num?)?.toInt() ?? 0;
+        final crewTotal = ((ev['crew_total'] as num?)?.toInt() ?? 1).clamp(1, 999);
+        final pendingApplicants =
+            (ev['pending_applicants'] as num?)?.toInt() ?? 0;
+        final crewPct = (crewFilled / crewTotal).clamp(0.0, 1.0);
+        final isUrgent = daysRemaining != null && daysRemaining >= 0 && daysRemaining <= 7;
+        final countdownColor = isUrgent
+            ? EoDesignTokens.statusWarning
+            : EoDesignTokens.primaryBlue;
+
+        return InkWell(
+          onTap: () => widget.onTapNeed(ev),
+          borderRadius: BorderRadius.circular(EoDesignTokens.radiusControl),
+          child: Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: isDark ? EoDesignTokens.bgDark : EoDesignTokens.bgOffWhite,
+              borderRadius: BorderRadius.circular(EoDesignTokens.radiusControl),
+              border: Border.all(color: EoDesignTokens.cardBorder(isDark)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: countdownColor.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        countdownLabel,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          color: countdownColor,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: EoDesignTokens.headingStyle(
+                          isDark,
+                          size: 13.5,
+                          weight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    if (pendingApplicants > 0)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: EoDesignTokens.statusWarning.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          '$pendingApplicants pelamar baru',
+                          style: const TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            color: EoDesignTokens.statusWarning,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  '$location${(ev['budget_range']?.toString().isNotEmpty ?? false) ? ' • ${ev['budget_range']}' : ''}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: EoDesignTokens.bodyStyle(isDark, size: 11.5),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Kesiapan Slot Kru / Vendor: $crewFilled / $crewTotal terisi',
+                      style: EoDesignTokens.bodyStyle(
+                        isDark,
+                        size: 11,
+                        weight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      'Kelola Pelamar →',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: EoDesignTokens.primaryBlue,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: LinearProgressIndicator(
+                    value: crewPct,
+                    minHeight: 6,
+                    backgroundColor: EoDesignTokens.cardBorder(isDark),
+                    valueColor: AlwaysStoppedAnimation<Color>(
+                      crewPct >= 1.0
+                          ? EoDesignTokens.statusSuccess
+                          : EoDesignTokens.primaryBlue,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      }).toList(),
+    );
+  }
+
+  Widget _buildProposalsAndContractsTab(
+    List<Map<String, dynamic>> contracts,
+    bool isDark,
+  ) {
+    if (widget.pendingProposals.isEmpty && contracts.isEmpty) {
+      return _emptyState(
+        icon: Icons.assignment_turned_in_outlined,
+        title: 'Belum Ada Proposal atau Kontrak Berjalan',
+        subtitle:
+            'Rekrut vendor terverifikasi untuk memulai kontrak dan pengawalan milestone escrow.',
+        ctaLabel: 'Cari Vendor Mitra',
+        onTap: widget.onFindVendor,
+        isDark: isDark,
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (widget.pendingProposals.isNotEmpty) ...[
+          Text(
+            'Aksi Mendesak — Proposal Vendor Menunggu Review',
+            style: EoDesignTokens.headingStyle(isDark, size: 13),
+          ),
+          const SizedBox(height: 8),
+          ...widget.pendingProposals.take(4).map((prop) {
+            final oppTitle =
+                (prop['opportunity_title'] ?? 'Proposal Vendor').toString();
+            final vendorName =
+                (prop['creator_name'] ?? 'Vendor Pelamar').toString();
+            final roleSlug =
+                (prop['sub_role_slug'] ?? 'vendor').toString().replaceAll('_', ' ');
+            final bid = (prop['bid_price'] ?? 'Negosiasi').toString();
+            return InkWell(
+              onTap: () => widget.onTapProposal(prop),
+              borderRadius: BorderRadius.circular(EoDesignTokens.radiusControl),
+              child: Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: isDark ? EoDesignTokens.bgDark : EoDesignTokens.bgOffWhite,
+                  borderRadius:
+                      BorderRadius.circular(EoDesignTokens.radiusControl),
+                  border: Border.all(
+                    color: EoDesignTokens.statusWarning.withValues(alpha: 0.35),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: EoDesignTokens.statusWarning.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Icon(
+                        Icons.mark_email_unread_outlined,
+                        size: 17,
+                        color: EoDesignTokens.statusWarning,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '$vendorName ($roleSlug)',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: EoDesignTokens.headingStyle(isDark, size: 13),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '$oppTitle • $bid',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: EoDesignTokens.bodyStyle(isDark, size: 11.5),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Icon(
+                      Icons.chevron_right_rounded,
+                      size: 18,
+                      color: EoDesignTokens.primaryBlue,
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }),
+          if (contracts.isNotEmpty) const SizedBox(height: 14),
+        ],
+        if (contracts.isNotEmpty) ...[
+          Text(
+            'Kontrak Vendor Berjalan',
+            style: EoDesignTokens.headingStyle(isDark, size: 13),
+          ),
+          const SizedBox(height: 8),
+          ...contracts.take(4).map((c) {
+            final title = (c['title'] ?? 'Kontrak Event').toString();
+            final partner =
+                (c['partner_name'] ?? c['creator_name'] ?? 'Mitra Vendor')
+                    .toString();
+            final price = (c['agreed_price'] ?? 'Rp 0').toString();
+            final workStatus =
+                (c['work_status'] ?? 'in_progress').toString().toLowerCase();
+            final statusInfo = switch (workStatus) {
+              'completed' => ('Selesai', EoDesignTokens.statusSuccess),
+              'submitted' || 'review' => ('Review', EoDesignTokens.statusWarning),
+              'revision' => ('Revisi', EoDesignTokens.statusDanger),
+              _ => ('Berjalan', EoDesignTokens.primaryBlue),
+            };
+            return InkWell(
+              onTap: widget.onViewAllProjects,
+              borderRadius: BorderRadius.circular(EoDesignTokens.radiusControl),
+              child: Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: isDark ? EoDesignTokens.bgDark : EoDesignTokens.bgOffWhite,
+                  borderRadius:
+                      BorderRadius.circular(EoDesignTokens.radiusControl),
+                  border: Border.all(color: EoDesignTokens.cardBorder(isDark)),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: EoDesignTokens.primaryBlue.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Icon(
+                        Icons.work_outline_rounded,
+                        size: 17,
+                        color: EoDesignTokens.primaryBlue,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: EoDesignTokens.headingStyle(isDark, size: 13),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '$partner • $price',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: EoDesignTokens.bodyStyle(isDark, size: 11.5),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: statusInfo.$2.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        statusInfo.$1,
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          color: statusInfo.$2,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }),
+        ],
+      ],
+    );
+  }
+
+  Widget _emptyState({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required String ctaLabel,
+    required VoidCallback onTap,
+    required bool isDark,
+  }) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 22),
+      decoration: BoxDecoration(
+        color: isDark ? EoDesignTokens.bgDark : EoDesignTokens.bgOffWhite,
+        borderRadius: BorderRadius.circular(EoDesignTokens.radiusControl),
+        border: Border.all(color: EoDesignTokens.cardBorder(isDark)),
+      ),
+      child: Column(
+        children: [
+          Icon(icon, size: 28, color: EoDesignTokens.mutedColor(isDark)),
+          const SizedBox(height: 8),
+          Text(
+            title,
+            style: EoDesignTokens.headingStyle(isDark, size: 13),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            subtitle,
+            style: EoDesignTokens.bodyStyle(isDark, size: 11.5, height: 1.4),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton(
+            onPressed: onTap,
+            style: EoDesignTokens.secondaryButtonStyle(isDark),
+            child: Text(ctaLabel),
+          ),
+        ],
       ),
     );
   }
@@ -837,32 +1386,32 @@ class EoEventsAndContractsSection extends StatelessWidget {
 class EoRightSidebarPanel extends StatelessWidget {
   final UserModel user;
   final bool isDark;
+  final Map<String, dynamic> summary;
+  final Map<String, dynamic> agencyProfile;
   final VoidCallback onCompleteProfile;
   final VoidCallback onViewProfile;
+  final VoidCallback? onAgencyProfileUpdated;
   final ValueChanged<String> onTapQuickAction;
 
   const EoRightSidebarPanel({
     super.key,
     required this.user,
     required this.isDark,
+    this.summary = const {},
+    this.agencyProfile = const {},
     required this.onCompleteProfile,
     required this.onViewProfile,
+    this.onAgencyProfileUpdated,
     required this.onTapQuickAction,
   });
 
   static const List<Map<String, dynamic>> _quickActions = [
     {'icon': Icons.inventory_2_outlined, 'label': 'Paket Event'},
-    {'icon': Icons.calendar_month_outlined, 'label': 'Jadwal Event'},
+    {'icon': Icons.calendar_month_outlined, 'label': 'Jadwal & Rundown'},
     {'icon': Icons.handshake_outlined, 'label': 'Vendor Partner'},
     {'icon': Icons.timeline_outlined, 'label': 'Timeline EO'},
     {'icon': Icons.account_balance_wallet_outlined, 'label': 'Tarik Saldo'},
     {'icon': Icons.insights_outlined, 'label': 'Grafik Performa'},
-  ];
-
-  static const List<String> _aiTips = [
-    'Siapkan rundown teknis dan checklist perlengkapan H-7 sebelum hari-H acara.',
-    'Gunakan pembayaran milestone escrow untuk mengurangi risiko antar vendor.',
-    'Sinkronisasi jadwal gladi resik dan koordinasi vendor secara real-time.',
   ];
 
   @override
@@ -1040,12 +1589,41 @@ class EoRightSidebarPanel extends StatelessWidget {
 
         const SizedBox(height: 14),
 
-        // 3. Tips dari AI
-        Container(
-          padding: const EdgeInsets.all(18),
-          decoration: EoDesignTokens.cardDecoration(isDark),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        // 3. Spesialisasi & Skala Agensi EO (100% DB — menggantikan Tips AI statis)
+        _buildEoAgencyProfileCard(context),
+
+        const SizedBox(height: 14),
+
+        // 4. Ringkasan Arus Kas & Escrow Event (100% DB)
+        _buildEoCashflowEscrowCard(),
+
+        const SizedBox(height: 14),
+
+        // 5. Paket Pro Card
+        EoRightPaketProCard(user: user),
+      ],
+    );
+  }
+
+  Widget _buildEoAgencyProfileCard(BuildContext context) {
+    final eventTypes = ((agencyProfile['eo_event_types'] as List?) ?? const [])
+        .map((e) => e.toString())
+        .toList();
+    final audienceScale =
+        (agencyProfile['eo_audience_scale'] ?? '').toString().trim();
+    final serviceAreas =
+        ((agencyProfile['eo_service_areas'] as List?) ?? const [])
+            .map((e) => e.toString())
+            .toList();
+
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: EoDesignTokens.cardDecoration(isDark),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Row(
                 children: [
@@ -1058,163 +1636,360 @@ class EoRightSidebarPanel extends StatelessWidget {
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: const Icon(
-                      Icons.auto_awesome_rounded,
+                      Icons.festival_outlined,
                       size: 16,
                       color: EoDesignTokens.primaryBlue,
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Text('Tips dari AI', style: EoDesignTokens.headingStyle(isDark, size: 14)),
+                  Text(
+                    'Profil Skala Agensi EO',
+                    style: EoDesignTokens.headingStyle(isDark, size: 14),
+                  ),
                 ],
               ),
-              const SizedBox(height: 12),
-              ..._aiTips.map(
-                (tip) => Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        margin: const EdgeInsets.only(top: 5),
-                        width: 6,
-                        height: 6,
-                        decoration: const BoxDecoration(
-                          color: EoDesignTokens.primaryBlue,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          tip,
-                          style: EoDesignTokens.bodyStyle(isDark, size: 12, height: 1.4),
-                        ),
-                      ),
-                    ],
-                  ),
+              TextButton(
+                onPressed: () => _showEditAgencyDialog(
+                  context,
+                  eventTypes,
+                  audienceScale,
+                  serviceAreas,
+                ),
+                style: TextButton.styleFrom(
+                  foregroundColor: EoDesignTokens.primaryBlue,
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: const Text(
+                  'Edit',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
                 ),
               ),
             ],
           ),
+          const SizedBox(height: 12),
+          _agencyChipBlock(
+            title: 'Jenis Event Utama',
+            items: eventTypes,
+            emptyText: 'Belum diatur (Konser, Corporate, Seminar, Expo)',
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'Skala Kapasitas Audiens',
+            style: EoDesignTokens.bodyStyle(
+              isDark,
+              size: 11,
+              weight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            audienceScale.isNotEmpty
+                ? audienceScale
+                : 'Belum diatur (misal: 100 – 1.000 pax)',
+            style: EoDesignTokens.headingStyle(
+              isDark,
+              size: 12.5,
+              weight: audienceScale.isNotEmpty ? FontWeight.w700 : FontWeight.w400,
+            ),
+          ),
+          const SizedBox(height: 10),
+          _agencyChipBlock(
+            title: 'Wilayah Operasional',
+            items: serviceAreas,
+            emptyText: 'Belum diatur (Jabodetabek, Bandung, Nasional)',
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _agencyChipBlock({
+    required String title,
+    required List<String> items,
+    required String emptyText,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: EoDesignTokens.bodyStyle(
+            isDark,
+            size: 11,
+            weight: FontWeight.w700,
+          ),
         ),
-
-        const SizedBox(height: 14),
-
-        // 4. Proteksi Transaksi & Escrow
-        Container(
-          padding: const EdgeInsets.all(18),
-          decoration: EoDesignTokens.cardDecoration(isDark),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(
-                      color: EoDesignTokens.statusSuccess.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Icon(
-                      Icons.verified_user_outlined,
-                      size: 16,
-                      color: EoDesignTokens.statusSuccess,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Proteksi Transaksi & Escrow',
-                      style: EoDesignTokens.headingStyle(isDark, size: 13.5),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.all(10),
+        const SizedBox(height: 5),
+        if (items.isEmpty)
+          Text(
+            emptyText,
+            style: EoDesignTokens.bodyStyle(isDark, size: 11.5),
+          )
+        else
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: items.map((label) {
+              return Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
                   color: isDark
-                      ? EoDesignTokens.statusSuccess.withValues(alpha: 0.15)
-                      : EoDesignTokens.statusSuccessBg,
+                      ? EoDesignTokens.primaryBlue.withValues(alpha: 0.18)
+                      : EoDesignTokens.primaryBlueSoft,
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(
-                    color: EoDesignTokens.statusSuccess.withValues(alpha: 0.3),
+                    color: EoDesignTokens.primaryBlue.withValues(alpha: 0.28),
                   ),
                 ),
-                child: const Row(
-                  children: [
-                    Icon(Icons.shield_rounded, size: 16, color: EoDesignTokens.statusSuccess),
-                    SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'Dana Anda 100% aman dalam rekening escrow Kreavana.',
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                          color: EoDesignTokens.statusSuccess,
-                        ),
-                      ),
-                    ),
-                  ],
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: isDark ? Colors.white : EoDesignTokens.primaryBlue,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              _TrustRow(
-                icon: Icons.check_circle_outline,
-                text: 'Pembayaran dicairkan hanya setelah hasil kerja vendor disetujui.',
-                isDark: isDark,
-              ),
-              const SizedBox(height: 8),
-              _TrustRow(
-                icon: Icons.refresh_rounded,
-                text: 'Garansi revisi terjamin sesuai kesepakatan brief acara.',
-                isDark: isDark,
-              ),
-              const SizedBox(height: 8),
-              _TrustRow(
-                icon: Icons.copyright_outlined,
-                text: 'Hak cipta & kepemilikan hasil karya sesuai kesepakatan kontrak.',
-                isDark: isDark,
-              ),
-            ],
+              );
+            }).toList(),
           ),
-        ),
-
-        const SizedBox(height: 14),
-
-        // 5. Paket Pro Card
-        EoRightPaketProCard(user: user),
       ],
     );
   }
-}
 
-class _TrustRow extends StatelessWidget {
-  final IconData icon;
-  final String text;
-  final bool isDark;
+  Widget _buildEoCashflowEscrowCard() {
+    final managedBudget = summary['managed_budget']?.toString() ?? 'Rp 0';
+    final escrowHeld = summary['escrow_held_formatted']?.toString() ?? 'Rp 0';
+    final disbursed = summary['disbursed_formatted']?.toString() ?? 'Rp 0';
 
-  const _TrustRow({
-    required this.icon,
-    required this.text,
-    required this.isDark,
-  });
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: EoDesignTokens.cardDecoration(isDark),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: EoDesignTokens.statusSuccess.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Icon(
+                  Icons.verified_user_outlined,
+                  size: 16,
+                  color: EoDesignTokens.statusSuccess,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Arus Kas & Escrow Event',
+                  style: EoDesignTokens.headingStyle(isDark, size: 13.5),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          _cashflowRow('Total Kontrak Event', managedBudget, EoDesignTokens.headingColor(isDark)),
+          const SizedBox(height: 6),
+          _cashflowRow('Dana Tertahan Escrow', escrowHeld, EoDesignTokens.primaryBlue),
+          const SizedBox(height: 6),
+          _cashflowRow('Tersalurkan / Selesai', disbursed, EoDesignTokens.statusSuccess),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: isDark
+                  ? EoDesignTokens.statusSuccess.withValues(alpha: 0.14)
+                  : EoDesignTokens.statusSuccessBg,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: EoDesignTokens.statusSuccess.withValues(alpha: 0.3),
+              ),
+            ),
+            child: const Row(
+              children: [
+                Icon(Icons.shield_rounded, size: 15, color: EoDesignTokens.statusSuccess),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Dana vendor hanya cair setelah hasil kerja disetujui EO.',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: EoDesignTokens.statusSuccess,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
-  @override
-  Widget build(BuildContext context) {
+  Widget _cashflowRow(String label, String value, Color valueColor) {
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Icon(icon, size: 14, color: EoDesignTokens.primaryBlue),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            text,
-            style: EoDesignTokens.bodyStyle(isDark, size: 11.5, height: 1.4),
+        Text(label, style: EoDesignTokens.bodyStyle(isDark, size: 11.5)),
+        Text(
+          value,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: valueColor,
           ),
         ),
       ],
     );
+  }
+
+  Future<void> _showEditAgencyDialog(
+    BuildContext context,
+    List<String> initialTypes,
+    String initialScale,
+    List<String> initialAreas,
+  ) async {
+    const presetTypes = [
+      'Konser & Festival',
+      'Corporate Gathering',
+      'Seminar & Konferensi',
+      'Pameran & Expo',
+      'Wedding & Gala',
+      'Pentas Sekolah & Kampus',
+      'Brand Activation',
+      'Olahraga & Komunitas',
+    ];
+    const scaleOptions = [
+      'Skala Kecil (< 100 pax)',
+      'Skala Menengah (100 – 500 pax)',
+      'Skala Besar (500 – 2.000 pax)',
+      'Skala Festival (> 2.000 pax)',
+    ];
+
+    final selectedTypes = Set<String>.from(initialTypes);
+    String selectedScale = scaleOptions.contains(initialScale)
+        ? initialScale
+        : scaleOptions[1];
+    final areaCtrl = TextEditingController(text: initialAreas.join(', '));
+    bool saving = false;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('Atur Profil Skala Agensi EO'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Jenis Event Utama:',
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: presetTypes.map((type) {
+                    final selected = selectedTypes.contains(type);
+                    return FilterChip(
+                      label: Text(type, style: const TextStyle(fontSize: 11.5)),
+                      selected: selected,
+                      onSelected: (v) {
+                        setDialogState(() {
+                          if (v) {
+                            selectedTypes.add(type);
+                          } else {
+                            selectedTypes.remove(type);
+                          }
+                        });
+                      },
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 14),
+                DropdownButtonFormField<String>(
+                  initialValue: selectedScale,
+                  decoration: const InputDecoration(
+                    labelText: 'Skala Kapasitas Audiens',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: scaleOptions
+                      .map((s) => DropdownMenuItem(value: s, child: Text(s)))
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) setDialogState(() => selectedScale = v);
+                  },
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: areaCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Wilayah Operasional (pisahkan koma)',
+                    hintText: 'Jabodetabek, Bandung, Surabaya',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: saving ? null : () => Navigator.pop(dialogCtx),
+              child: const Text('Batal'),
+            ),
+            ElevatedButton(
+              onPressed: saving
+                  ? null
+                  : () async {
+                      setDialogState(() => saving = true);
+                      final areas = areaCtrl.text
+                          .split(',')
+                          .map((e) => e.trim())
+                          .where((e) => e.isNotEmpty)
+                          .toList();
+                      final res = await EoAgencyService.updateAgencyProfile(
+                        eventTypes: selectedTypes.toList(),
+                        audienceScale: selectedScale,
+                        serviceAreas: areas,
+                      );
+                      if (!dialogCtx.mounted) return;
+                      Navigator.pop(dialogCtx);
+                      if (res['status'] == true) {
+                        onAgencyProfileUpdated?.call();
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Profil skala agensi EO berhasil disimpan.',
+                              ),
+                            ),
+                          );
+                        }
+                      } else if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              res['message']?.toString() ??
+                                  'Gagal menyimpan profil EO.',
+                            ),
+                          ),
+                        );
+                      }
+                    },
+              child: Text(saving ? 'Menyimpan...' : 'Simpan'),
+            ),
+          ],
+        ),
+      ),
+    );
+    areaCtrl.dispose();
   }
 }

@@ -173,6 +173,12 @@ Route::middleware(['auth:api', 'user.not_suspended'])->group(function () {
         Route::put('studio-profile', [\App\Http\Controllers\PhotographerStudioController::class, 'update']);
     });
 
+    // Event Organizer Agency Profile (Event Types, Audience Scale, Areas & Command Center)
+    Route::prefix('eo')->group(function () {
+        Route::get('agency-profile', [\App\Http\Controllers\EoAgencyController::class, 'show']);
+        Route::put('agency-profile', [\App\Http\Controllers\EoAgencyController::class, 'update']);
+    });
+
     // Public User Profile
     Route::get('users/{id}/profile', [ProfileController::class, 'getPublicProfile'])
         ->withoutMiddleware(\App\Http\Middleware\ValidateJti::class);
