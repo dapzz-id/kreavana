@@ -26,6 +26,7 @@ import '../features/dashboard/widgets/eo_design_tokens.dart';
 import '../features/dashboard/widgets/photographer_design_tokens.dart';
 import '../features/dashboard/widgets/videographer_design_tokens.dart';
 import '../features/dashboard/widgets/wo_design_tokens.dart';
+import '../features/dashboard/widgets/institution_design_tokens.dart';
 
 class DesktopSidebarLayout extends StatefulWidget {
   final Widget child;
@@ -1365,7 +1366,9 @@ class _DesktopSidebarLayoutState extends State<DesktopSidebarLayout> {
                           ? (isDark ? VideographerDesignTokens.bgDark : Colors.white)
                           : (_isWeddingOrganizer
                               ? (isDark ? WoDesignTokens.bgDark : Colors.white)
-                              : (isDark ? const Color(0xFF141221) : Colors.white)))),
+                              : (_isSchool
+                                  ? (isDark ? InstitutionDesignTokens.bgDark : Colors.white)
+                                  : (isDark ? const Color(0xFF141221) : Colors.white))))),
               border: Border(
                 right: BorderSide(
                   color: _isEventOrganizer
@@ -1376,9 +1379,11 @@ class _DesktopSidebarLayoutState extends State<DesktopSidebarLayout> {
                               ? VideographerDesignTokens.cardBorder(isDark)
                               : (_isWeddingOrganizer
                                   ? WoDesignTokens.cardBorder(isDark)
-                                  : (isDark
-                                      ? const Color(0xFF2D2A3E)
-                                      : Colors.grey.shade200)))),
+                                  : (_isSchool
+                                      ? InstitutionDesignTokens.cardBorder(isDark)
+                                      : (isDark
+                                          ? const Color(0xFF2D2A3E)
+                                          : Colors.grey.shade200))))),
                   width: 1,
                 ),
               ),
@@ -1544,7 +1549,9 @@ class _DesktopSidebarLayoutState extends State<DesktopSidebarLayout> {
                                         ? VideographerDesignTokens.primaryAccent
                                         : (_isWeddingOrganizer
                                             ? WoDesignTokens.primaryAccent
-                                            : const Color(0xFF8B5CF6)))),
+                                            : (_isSchool
+                                                ? InstitutionDesignTokens.primaryAccent
+                                                : const Color(0xFF8B5CF6))))),
                             trailing: KreavanaAiBadge(
                               isDark: isDark,
                               isBlueTheme: _isCompany || _isEventOrganizer,

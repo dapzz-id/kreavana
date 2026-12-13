@@ -10,6 +10,7 @@ import '../features/dashboard/screens/dashboard_screen.dart';
 import '../features/dashboard/widgets/photographer_design_tokens.dart';
 import '../features/dashboard/widgets/videographer_design_tokens.dart';
 import '../features/dashboard/widgets/wo_design_tokens.dart';
+import '../features/dashboard/widgets/institution_design_tokens.dart';
 import 'marketing_dashboard_screen.dart';
 import 'notifications_screen.dart';
 import 'profile_screen.dart';
@@ -316,7 +317,7 @@ class _MainNavigationState extends State<MainNavigation> {
       _currentUser,
     );
     final activeColor = isAi
-        ? ((_isCompany || _isEventOrganizer || _isPhotographer || _isVideographer || _isWeddingOrganizer)
+        ? ((_isCompany || _isEventOrganizer || _isPhotographer || _isVideographer || _isWeddingOrganizer || _isSchool)
             ? defaultAccent
             : const Color(0xFF8B5CF6))
         : defaultAccent;
@@ -1948,7 +1949,9 @@ class _MainNavigationState extends State<MainNavigation> {
                             ? (isDark ? VideographerDesignTokens.bgDark : Colors.white)
                             : (_isWeddingOrganizer
                                 ? (isDark ? WoDesignTokens.bgDark : Colors.white)
-                                : (isDark ? const Color(0xFF141221) : Colors.white)))),
+                                : (_isSchool
+                                    ? (isDark ? InstitutionDesignTokens.bgDark : Colors.white)
+                                    : (isDark ? const Color(0xFF141221) : Colors.white))))),
                 border: Border(
                   right: BorderSide(
                     color: _isEventOrganizer
@@ -1959,9 +1962,11 @@ class _MainNavigationState extends State<MainNavigation> {
                                 ? VideographerDesignTokens.cardBorder(isDark)
                                 : (_isWeddingOrganizer
                                     ? WoDesignTokens.cardBorder(isDark)
-                                    : (isDark
-                                        ? const Color(0xFF2D2A3E)
-                                        : Colors.grey.shade200)))),
+                                    : (_isSchool
+                                        ? InstitutionDesignTokens.cardBorder(isDark)
+                                        : (isDark
+                                            ? const Color(0xFF2D2A3E)
+                                            : Colors.grey.shade200))))),
                     width: 1,
                   ),
                 ),

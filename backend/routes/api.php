@@ -191,6 +191,12 @@ Route::middleware(['auth:api', 'user.not_suspended'])->group(function () {
         Route::put('atelier-profile', [\App\Http\Controllers\WoAtelierController::class, 'update']);
     });
 
+    // Education Institution Academic Profile & Multi-Tenant Portal Workspace
+    Route::prefix('institution')->group(function () {
+        Route::get('academic-profile', [\App\Http\Controllers\InstitutionAcademicController::class, 'show']);
+        Route::put('academic-profile', [\App\Http\Controllers\InstitutionAcademicController::class, 'update']);
+    });
+
     // Public User Profile
     Route::get('users/{id}/profile', [ProfileController::class, 'getPublicProfile'])
         ->withoutMiddleware(\App\Http\Middleware\ValidateJti::class);
