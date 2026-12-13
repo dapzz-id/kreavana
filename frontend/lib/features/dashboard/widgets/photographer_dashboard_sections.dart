@@ -76,9 +76,9 @@ class PhotographerHeroBanner extends StatelessWidget {
                   colors: [
                     PhotographerDesignTokens.studioCharcoal
                         .withValues(alpha: hasBg ? 0.92 : 1.0),
-                    const Color(0xFF1E293B)
-                        .withValues(alpha: hasBg ? 0.84 : 0.96),
-                    const Color(0xFF1E3A8A)
+                    const Color(0xFF451A03)
+                        .withValues(alpha: hasBg ? 0.84 : 0.94),
+                    PhotographerDesignTokens.primaryDeep
                         .withValues(alpha: hasBg ? 0.72 : 0.88),
                   ],
                   begin: Alignment.centerLeft,
@@ -252,13 +252,14 @@ class PhotographerMetricCardsRow extends StatelessWidget {
     final escrowHeld =
         summary['escrow_held_formatted']?.toString() ?? 'Rp 0';
 
+    final accent = PhotographerDesignTokens.accentFor(isDark);
     final cards = [
       (
         label: 'Jadwal Sesi Aktif',
         value: '$upcoming',
         sub: upcoming > 0 ? 'Terkonfirmasi di kontrak' : 'Belum ada sesi aktif',
         icon: Icons.event_available_rounded,
-        color: PhotographerDesignTokens.primaryAccent,
+        color: accent,
         action: 'foto_booking',
       ),
       (
@@ -266,7 +267,7 @@ class PhotographerMetricCardsRow extends StatelessWidget {
         value: '$editing',
         sub: editing > 0 ? 'Perlu seleksi / kirim hasil' : 'Semua hasil terkirim',
         icon: Icons.auto_fix_high_rounded,
-        color: PhotographerDesignTokens.warmAmber,
+        color: accent,
         action: 'proyek_saya',
       ),
       (
@@ -274,7 +275,7 @@ class PhotographerMetricCardsRow extends StatelessWidget {
         value: '$portfolio / $packages',
         sub: '$portfolio karya • $packages paket aktif',
         icon: Icons.collections_rounded,
-        color: const Color(0xFF7C3AED),
+        color: accent,
         action: 'foto_galeri',
       ),
       (
@@ -282,7 +283,7 @@ class PhotographerMetricCardsRow extends StatelessWidget {
         value: monthlyIncome,
         sub: 'Escrow tertahan: $escrowHeld',
         icon: Icons.account_balance_wallet_outlined,
-        color: PhotographerDesignTokens.statusSuccess,
+        color: accent,
         action: 'pembayaran',
       ),
     ];
@@ -572,9 +573,7 @@ class _PhotographerShootsAndPipelineSectionState
                     margin: const EdgeInsets.only(bottom: 10),
                     padding: const EdgeInsets.all(13),
                     decoration: BoxDecoration(
-                      color: isDark
-                          ? PhotographerDesignTokens.bgDark
-                          : const Color(0xFFF8FAFC),
+                      color: PhotographerDesignTokens.innerBg(isDark),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
                         color: PhotographerDesignTokens.cardBorder(isDark),
@@ -683,9 +682,7 @@ class _PhotographerShootsAndPipelineSectionState
                     margin: const EdgeInsets.only(bottom: 10),
                     padding: const EdgeInsets.all(13),
                     decoration: BoxDecoration(
-                      color: isDark
-                          ? PhotographerDesignTokens.bgDark
-                          : const Color(0xFFF8FAFC),
+                      color: PhotographerDesignTokens.innerBg(isDark),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
                         color: PhotographerDesignTokens.cardBorder(isDark),
@@ -789,9 +786,7 @@ class _PhotographerShootsAndPipelineSectionState
         decoration: BoxDecoration(
           color: selected
               ? PhotographerDesignTokens.primaryAccent
-              : (isDark
-                  ? PhotographerDesignTokens.bgDark
-                  : const Color(0xFFF1F5F9)),
+              : PhotographerDesignTokens.innerBg(isDark),
           borderRadius: BorderRadius.circular(10),
         ),
         child: Row(
@@ -831,9 +826,7 @@ class _PhotographerShootsAndPipelineSectionState
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 22),
       decoration: BoxDecoration(
-        color: isDark
-            ? PhotographerDesignTokens.bgDark
-            : const Color(0xFFF8FAFC),
+        color: PhotographerDesignTokens.innerBg(isDark),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: PhotographerDesignTokens.cardBorder(isDark),
@@ -1153,9 +1146,7 @@ class PhotographerOpportunitiesSection extends StatelessWidget {
                     margin: const EdgeInsets.only(bottom: 10),
                     padding: const EdgeInsets.all(13),
                     decoration: BoxDecoration(
-                      color: isDark
-                          ? PhotographerDesignTokens.bgDark
-                          : const Color(0xFFF8FAFC),
+                      color: PhotographerDesignTokens.innerBg(isDark),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
                         color: PhotographerDesignTokens.cardBorder(isDark),
@@ -1285,21 +1276,21 @@ class PhotographerRightSidebarPanel extends StatelessWidget {
                 title: 'Niche Fotografi',
                 items: niches,
                 emptyLabel: 'Belum diatur (misal: Wedding, Produk, Wisuda)',
-                color: PhotographerDesignTokens.primaryAccent,
+                color: PhotographerDesignTokens.accentFor(isDark),
               ),
               const SizedBox(height: 10),
               _chipSection(
                 title: 'Kamera & Gear Utama',
                 items: gear,
                 emptyLabel: 'Belum diisi (misal: Sony A7IV, 85mm f/1.4)',
-                color: const Color(0xFF7C3AED),
+                color: PhotographerDesignTokens.accentFor(isDark),
               ),
               const SizedBox(height: 10),
               _chipSection(
                 title: 'Cakupan Area',
                 items: areas,
                 emptyLabel: 'Belum diatur (misal: Jabodetabek, Bandung)',
-                color: PhotographerDesignTokens.statusSuccess,
+                color: PhotographerDesignTokens.accentFor(isDark),
               ),
               const SizedBox(height: 12),
               OutlinedButton.icon(
@@ -1534,9 +1525,7 @@ class PhotographerRightSidebarPanel extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10),
         decoration: BoxDecoration(
-          color: isDark
-              ? PhotographerDesignTokens.bgDark
-              : const Color(0xFFF8FAFC),
+          color: PhotographerDesignTokens.innerBg(isDark),
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
             color: PhotographerDesignTokens.cardBorder(isDark),
