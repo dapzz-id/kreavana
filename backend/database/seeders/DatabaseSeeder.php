@@ -35,6 +35,7 @@ class DatabaseSeeder extends Seeder
             CorporateDummySeeder::class,
             PresentationDemoSeeder::class,
             SchoolDummySeeder::class,
+            VideographerDemoSeeder::class,
         ]);
     }
 }

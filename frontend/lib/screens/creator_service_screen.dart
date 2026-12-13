@@ -57,6 +57,14 @@ const _creatorBookingKeys = {
   'vendor_permintaan',
 };
 
+const _portfolioGalleryKeys = {
+  'video_galeri',
+};
+
+const _equipmentCatalogKeys = {
+  'video_equipment',
+};
+
 class CreatorServiceItem {
   final String title;
   final String subtitle;
@@ -1248,6 +1256,10 @@ class _CreatorServiceScreenState extends State<CreatorServiceScreen>
   List<CreatorServiceItem> _eoPackages = [];
   bool _isLoadingEoPackages = true;
   List<CreatorServiceItem> _bookingContracts = [];
+  List<CreatorServiceItem> _portfolioItems = [];
+  bool _isLoadingPortfolio = false;
+  List<CreatorServiceItem> _equipmentItems = [];
+  bool _isLoadingEquipment = false;
   bool _isLoadingReviewSummary = false;
   double _avgRating = 0.0;
   int _totalReviews = 0;
@@ -1299,6 +1311,48 @@ class _CreatorServiceScreenState extends State<CreatorServiceScreen>
           ('${allBookings.where((i) => !i.active).length}', 'Selesai', Icons.task_alt_outlined),
         ],
         items: allBookings,
+        isGrid: base.isGrid,
+        actionLabel: base.actionLabel,
+      );
+    }
+    if (_portfolioGalleryKeys.contains(base.key)) {
+      final galleryItems = [
+        ..._portfolioItems,
+        ...extras,
+      ].where((i) => !_deletedItemIds.contains(i.id ?? i.title)).toList();
+      return CreatorServiceData(
+        key: base.key,
+        title: base.title,
+        subtitle: base.subtitle,
+        icon: base.icon,
+        gradient: _roleGradient,
+        stats: [
+          ('${galleryItems.length}', 'Total Item', Icons.grid_view_outlined),
+          ('${galleryItems.where((i) => i.active).length}', 'Aktif', Icons.check_circle_outline),
+          ('Live', 'Status', Icons.fiber_manual_record_outlined),
+        ],
+        items: galleryItems,
+        isGrid: base.isGrid,
+        actionLabel: base.actionLabel,
+      );
+    }
+    if (_equipmentCatalogKeys.contains(base.key)) {
+      final gearItems = [
+        ..._equipmentItems,
+        ...extras,
+      ].where((i) => !_deletedItemIds.contains(i.id ?? i.title)).toList();
+      return CreatorServiceData(
+        key: base.key,
+        title: base.title,
+        subtitle: base.subtitle,
+        icon: base.icon,
+        gradient: _roleGradient,
+        stats: [
+          ('${gearItems.length}', 'Total Item', Icons.grid_view_outlined),
+          ('${gearItems.where((i) => i.active).length}', 'Tersedia', Icons.check_circle_outline),
+          ('Live', 'Status', Icons.fiber_manual_record_outlined),
+        ],
+        items: gearItems,
         isGrid: base.isGrid,
         actionLabel: base.actionLabel,
       );
@@ -1627,14 +1681,24 @@ class _CreatorServiceScreenState extends State<CreatorServiceScreen>
     }
   }
 
+  Future<void> _loadBackendItemsForCurrentKey() async {
+    if (_reviewableCreatorPackageKeys.contains(widget.serviceKey)) {
+      await _loadCreatorPackages();
+    }
+    if (_creatorBookingKeys.contains(widget.serviceKey)) {
+      await _loadBookingContracts();
+    }
+    if (_portfolioGalleryKeys.contains(widget.serviceKey)) {
+      await _loadPortfolioItems();
+    }
+    if (_equipmentCatalogKeys.contains(widget.serviceKey)) {
+      await _loadEquipmentItems();
+    }
+  }
+
   Future<void> _loadPersistedState() async {
     try {
-      if (_reviewableCreatorPackageKeys.contains(widget.serviceKey)) {
-        await _loadCreatorPackages();
-      }
-      if (_creatorBookingKeys.contains(widget.serviceKey)) {
-        await _loadBookingContracts();
-      }
+      await _loadBackendItemsForCurrentKey();
       if (widget.serviceKey == 'eo_timeline') {
         final completed = await CreatorLocalStorage.getCompletedTimelineItems();
         if (mounted && completed.isNotEmpty) {
@@ -1692,6 +1756,208 @@ class _CreatorServiceScreenState extends State<CreatorServiceScreen>
     } catch (_) {}
   }
 
+  String _formatIdr(double price) {
+    return price.round().toString().replaceAllMapped(
+      RegExp(r'\B(?=(\d{3})+(?!\d))'),
+      (_) => '.',
+    );
+  }
+
+  Future<void> _loadPortfolioItems() async {
+    if (mounted) setState(() => _isLoadingPortfolio = true);
+    try {
+      final response = await ApiService.get('portfolio');
+      if (response['status'] != true || response['data'] is! List) {
+        if (mounted) setState(() => _isLoadingPortfolio = false);
+        return;
+      }
+      final loaded = (response['data'] as List).map((raw) {
+        final json = Map<String, dynamic>.from(raw as Map);
+        final desc = json['description']?.toString().trim() ?? '';
+        final client = json['client_name']?.toString().trim() ?? '';
+        final location = json['location']?.toString().trim() ?? '';
+        final metaParts = <String>[
+          if (desc.isNotEmpty) desc,
+          if (client.isNotEmpty) 'Klien: $client',
+          if (location.isNotEmpty) location,
+        ];
+        final category = json['category']?.toString().trim() ?? '';
+        final verified = json['verification_status']?.toString() == 'verified';
+        return CreatorServiceItem(
+          id: json['id']?.toString(),
+          title: json['title']?.toString() ?? 'Showreel Video',
+          subtitle: metaParts.isNotEmpty ? metaParts.join(' • ') : 'Showreel produksi videografi',
+          icon: Icons.play_circle_outline_rounded,
+          tag: category.isNotEmpty ? category : 'Showreel',
+          value: verified ? 'Terverifikasi' : 'Portofolio',
+          active: true,
+          thumbnailUrl: json['image_url']?.toString(),
+        );
+      }).toList();
+      if (mounted) {
+        setState(() {
+          _portfolioItems = loaded;
+          _isLoadingPortfolio = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _isLoadingPortfolio = false);
+    }
+  }
+
+  Future<void> _loadEquipmentItems() async {
+    if (mounted) setState(() => _isLoadingEquipment = true);
+    try {
+      final response = await ApiService.get(
+        'creator-services/mine',
+        queryParams: {'package_type': widget.serviceKey},
+      );
+      List<CreatorServiceItem> loaded = [];
+      if (response['status'] == true && response['data'] is List) {
+        loaded = (response['data'] as List).map((raw) {
+          final json = Map<String, dynamic>.from(raw as Map);
+          final price = double.tryParse(json['price']?.toString() ?? '') ?? 0;
+          final durationInfo = json['duration_info']?.toString().trim() ?? '';
+          final isActive = json['status']?.toString() == 'active';
+          return CreatorServiceItem(
+            id: json['id']?.toString(),
+            title: json['title']?.toString() ?? 'Equipment & Rig',
+            subtitle: json['description']?.toString() ?? '',
+            icon: Icons.video_settings_outlined,
+            tag: durationInfo.isNotEmpty
+                ? durationInfo
+                : (isActive ? 'Tersedia' : 'Nonaktif'),
+            value: price > 0 ? 'Rp ${_formatIdr(price)}/hari' : 'Tersedia',
+            active: isActive,
+            thumbnailUrl: json['thumbnail_url']?.toString(),
+          );
+        }).toList();
+      }
+      if (loaded.isEmpty && widget.serviceKey == 'video_equipment') {
+        final studioRes = await ApiService.get('videographer/studio-profile');
+        final dataMap = studioRes['data'];
+        final profile = dataMap is Map ? dataMap['studio_profile'] : null;
+        final gearList = profile is Map && profile['video_gear'] is List
+            ? List<dynamic>.from(profile['video_gear'] as List)
+            : const [];
+        loaded = gearList
+            .map((g) => g.toString().trim())
+            .where((g) => g.isNotEmpty)
+            .map(
+              (gearName) => CreatorServiceItem(
+                id: 'gear:$gearName',
+                title: gearName,
+                subtitle: 'Terdaftar pada Rig Kamera Studio Produksi Videografer.',
+                icon: Icons.video_settings_outlined,
+                tag: 'Rig Studio',
+                value: 'Siap Produksi',
+                active: true,
+              ),
+            )
+            .toList();
+      }
+      if (mounted) {
+        setState(() {
+          _equipmentItems = loaded;
+          _isLoadingEquipment = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _isLoadingEquipment = false);
+    }
+  }
+
+  void _attachMediaField(
+    Map<String, dynamic> map, {
+    required String fileKey,
+    required String urlKey,
+    required CreatorServiceItem item,
+    PlatformFile? thumbnail,
+    Uint8List? thumbnailBytes,
+  }) {
+    if (thumbnail != null && thumbnailBytes != null) {
+      map[fileKey] = MultipartFile.fromBytes(
+        thumbnailBytes,
+        filename: thumbnail.name,
+      );
+      return;
+    }
+    final thumbUrl = item.thumbnailUrl;
+    if (thumbUrl != null &&
+        (thumbUrl.startsWith('http://') || thumbUrl.startsWith('https://'))) {
+      map[urlKey] = thumbUrl;
+    }
+  }
+
+  Future<String?> _submitPortfolioItem(
+    CreatorServiceItem item,
+    PlatformFile? thumbnail,
+    Uint8List? thumbnailBytes,
+  ) async {
+    final map = <String, dynamic>{
+      'title': item.title,
+      'category': (item.tag != null && item.tag!.isNotEmpty) ? item.tag : 'Videografi',
+      'description': item.subtitle,
+      'source': 'internal',
+    };
+    _attachMediaField(
+      map,
+      fileKey: 'image',
+      urlKey: 'image_url',
+      item: item,
+      thumbnail: thumbnail,
+      thumbnailBytes: thumbnailBytes,
+    );
+
+    final response = await ApiService.postFormData(
+      'portfolio',
+      FormData.fromMap(map),
+    );
+    if (response['status'] != true) {
+      return response['message']?.toString() ?? 'Showreel gagal disimpan.';
+    }
+    await _loadPortfolioItems();
+    return null;
+  }
+
+  Future<String?> _submitEquipmentItem(
+    CreatorServiceItem item,
+    PlatformFile? thumbnail,
+    Uint8List? thumbnailBytes,
+  ) async {
+    final price =
+        double.tryParse(item.value?.replaceAll(RegExp(r'[^0-9]'), '') ?? '') ??
+        0;
+    final map = <String, dynamic>{
+      'title': item.title,
+      'description': item.subtitle,
+      'category': 'video_equipment',
+      'package_type': 'video_equipment',
+      'price': price,
+      'duration_info': (item.tag != null && item.tag!.isNotEmpty)
+          ? item.tag
+          : 'Tersedia',
+    };
+    _attachMediaField(
+      map,
+      fileKey: 'thumbnail',
+      urlKey: 'thumbnail_url',
+      item: item,
+      thumbnail: thumbnail,
+      thumbnailBytes: thumbnailBytes,
+    );
+
+    final response = await ApiService.postFormData(
+      'creator-services',
+      FormData.fromMap(map),
+    );
+    if (response['status'] != true) {
+      return response['message']?.toString() ?? 'Equipment gagal disimpan.';
+    }
+    await _loadEquipmentItems();
+    return null;
+  }
+
   Future<void> _loadCreatorPackages() async {
     try {
       final response = await ApiService.get(
@@ -1715,10 +1981,7 @@ class _CreatorServiceScreenState extends State<CreatorServiceScreen>
           _ => 'Menunggu Review',
         };
         final price = double.tryParse(json['price']?.toString() ?? '') ?? 0;
-        final priceText = price.round().toString().replaceAllMapped(
-          RegExp(r'\B(?=(\d{3})+(?!\d))'),
-          (_) => '.',
-        );
+        final priceText = _formatIdr(price);
         final reviewNote = json['review_note']?.toString();
         final description = json['description']?.toString() ?? '';
 
@@ -2189,16 +2452,7 @@ class _CreatorServiceScreenState extends State<CreatorServiceScreen>
               ],
       ),
       body: RefreshIndicator(
-        onRefresh: () async {
-          if (_reviewableCreatorPackageKeys.contains(widget.serviceKey)) {
-            await _loadCreatorPackages();
-          }
-          if (_creatorBookingKeys.contains(widget.serviceKey)) {
-            await _loadBookingContracts();
-          }
-          await _loadPersistedState();
-          if (mounted) setState(() {});
-        },
+        onRefresh: _refreshData,
         child: ListView(
           padding: const EdgeInsets.only(bottom: 120),
           children: [
@@ -3700,12 +3954,6 @@ class _CreatorServiceScreenState extends State<CreatorServiceScreen>
   }
 
   Future<void> _refreshData() async {
-    if (_reviewableCreatorPackageKeys.contains(widget.serviceKey)) {
-      await _loadCreatorPackages();
-    }
-    if (_creatorBookingKeys.contains(widget.serviceKey)) {
-      await _loadBookingContracts();
-    }
     await _loadPersistedState();
     if (mounted) setState(() {});
   }
@@ -3723,12 +3971,21 @@ class _CreatorServiceScreenState extends State<CreatorServiceScreen>
       _bookingContracts.removeWhere(
         (i) => (i.id ?? i.title) == id,
       );
+      _portfolioItems.removeWhere(
+        (i) => (i.id ?? i.title) == id,
+      );
+      _equipmentItems.removeWhere(
+        (i) => (i.id ?? i.title) == id,
+      );
     });
     CreatorLocalStorage.setDeletedItems(key, _deletedItemIds);
     final extras = _extraItems[key] ?? [];
     CreatorLocalStorage.setExtraItems(key, extras);
     if (item.id != null && item.id!.contains('-')) {
-      ApiService.delete('creator-services/${item.id}').catchError((_) => <String, dynamic>{});
+      final endpoint = _portfolioGalleryKeys.contains(key)
+          ? 'portfolio/${item.id}'
+          : 'creator-services/${item.id}';
+      ApiService.delete(endpoint).catchError((_) => <String, dynamic>{});
     }
     AppSnackbar.success(
       context,
@@ -4476,6 +4733,19 @@ class _CreatorServiceScreenState extends State<CreatorServiceScreen>
     bool isDark,
     bool isDesktop,
   ) {
+    final isLoading = (_reviewableCreatorPackageKeys.contains(data.key) &&
+            _isLoadingEoPackages) ||
+        (_portfolioGalleryKeys.contains(data.key) && _isLoadingPortfolio) ||
+        (_equipmentCatalogKeys.contains(data.key) && _isLoadingEquipment);
+    if (isLoading && _filteredItems.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 64),
+        child: Center(
+          child: CircularProgressIndicator(color: _roleAccentColor),
+        ),
+      );
+    }
+
     if (_filteredItems.isEmpty) {
       return _buildEmptyState(context);
     }
@@ -7351,6 +7621,11 @@ class _CreatorServiceScreenState extends State<CreatorServiceScreen>
         onSubmitCreatorPackage: _reviewableCreatorPackageKeys.contains(data.key)
             ? _submitCreatorPackage
             : null,
+        onSubmitBackendItem: _portfolioGalleryKeys.contains(data.key)
+            ? _submitPortfolioItem
+            : (_equipmentCatalogKeys.contains(data.key)
+                ? _submitEquipmentItem
+                : null),
         onResubmitPackage: _reviewableCreatorPackageKeys.contains(data.key)
             ? _handleResubmitPackage
             : null,
@@ -7433,6 +7708,8 @@ class _ServiceDetailSheet extends StatefulWidget {
   final ValueChanged<CreatorServiceItem>? onAddItem;
   final Future<String?> Function(CreatorServiceItem, PlatformFile?, Uint8List?)?
   onSubmitCreatorPackage;
+  final Future<String?> Function(CreatorServiceItem, PlatformFile?, Uint8List?)?
+  onSubmitBackendItem;
   final Future<void> Function(CreatorServiceItem)? onResubmitPackage;
   final Future<void> Function(CreatorServiceItem)? onConfirmSchedule;
   final void Function(CreatorServiceItem)? onCompleteTimeline;
@@ -7447,6 +7724,7 @@ class _ServiceDetailSheet extends StatefulWidget {
     this.reviewDistribution = const {5: 0, 4: 0, 3: 0, 2: 0, 1: 0},
     this.onAddItem,
     this.onSubmitCreatorPackage,
+    this.onSubmitBackendItem,
     this.onResubmitPackage,
     this.onConfirmSchedule,
     this.onCompleteTimeline,
@@ -11022,13 +11300,20 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet>
                                                            );
                                                       if (widget
                                                               .onSubmitCreatorPackage !=
-                                                          null) {
+                                                          null ||
+                                                          widget.onSubmitBackendItem !=
+                                                              null) {
+                                                        final submitHandler =
+                                                            widget.onSubmitCreatorPackage ??
+                                                                widget.onSubmitBackendItem!;
+                                                        final isPackageReview =
+                                                            widget.onSubmitCreatorPackage !=
+                                                                null;
                                                         setState(() {
                                                           _isSubmitting = true;
                                                         });
                                                         final error =
-                                                            await widget
-                                                                .onSubmitCreatorPackage!(
+                                                            await submitHandler(
                                                               newItem,
                                                               _formThumbnailFile,
                                                               _formThumbnailBytes,
@@ -11054,9 +11339,12 @@ class _ServiceDetailSheetState extends State<_ServiceDetailSheet>
                                                         Navigator.pop(context);
                                                         AppSnackbar.success(
                                                           context,
-                                                          '"$finalName" masuk antrean review admin.',
-                                                          title:
-                                                              'Menunggu Review',
+                                                          isPackageReview
+                                                              ? '"$finalName" masuk antrean review admin.'
+                                                              : '"$finalName" berhasil disimpan ke ${widget.data.title}.',
+                                                          title: isPackageReview
+                                                              ? 'Menunggu Review'
+                                                              : 'Tersimpan',
                                                         );
                                                         return;
                                                       }

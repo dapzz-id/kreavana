@@ -22,18 +22,20 @@ class PortfolioController extends Controller
 
     public function store(Request $request)
     {
-        $request->validate([
+        $validated = $request->validate([
             'title' => 'required|string|max:255',
             'category' => 'nullable|string|max:100',
             'description' => 'nullable|string|max:500',
             'image' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:20480',
+            'image_url' => 'nullable|url:http,https|max:500',
             'event_date' => 'nullable|date',
             'location' => 'nullable|string|max:150',
             'source' => 'nullable|in:external,internal',
             'client_name' => 'nullable|string|max:150',
         ]);
 
-        $imageUrl = null;
+        unset($validated['image']);
+        $imageUrl = $validated['image_url'] ?? null;
         if ($request->hasFile('image')) {
             /** @var \App\Services\StorageService $storageService */
             $storageService = app(\App\Services\StorageService::class);
@@ -43,16 +45,16 @@ class PortfolioController extends Controller
 
         $item = PortfolioItem::create([
             'user_id' => $request->user()->id,
-            'title' => $request->title,
-            'category' => $request->category,
-            'description' => $request->description,
+            'title' => $validated['title'],
+            'category' => $validated['category'] ?? null,
+            'description' => $validated['description'] ?? null,
             'image_url' => $imageUrl,
             'sort_order' => PortfolioItem::where('user_id', $request->user()->id)->count(),
-            'event_date' => $request->event_date,
-            'location' => $request->location,
-            'source' => $request->input('source', 'external'),
+            'event_date' => $validated['event_date'] ?? null,
+            'location' => $validated['location'] ?? null,
+            'source' => $validated['source'] ?? 'external',
             'verification_status' => 'self_reported',
-            'client_name' => $request->client_name,
+            'client_name' => $validated['client_name'] ?? null,
         ]);
 
         return response()->json([
@@ -66,31 +68,28 @@ class PortfolioController extends Controller
     {
         $item = PortfolioItem::where('user_id', $request->user()->id)->findOrFail($id);
 
-        $request->validate([
+        $validated = $request->validate([
             'title' => 'sometimes|string|max:255',
             'category' => 'nullable|string|max:100',
             'description' => 'nullable|string|max:500',
             'image' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:20480',
+            'image_url' => 'nullable|url:http,https|max:500',
             'event_date' => 'nullable|date',
             'location' => 'nullable|string|max:150',
             'source' => 'nullable|in:external,internal',
             'client_name' => 'nullable|string|max:150',
         ]);
 
-        $data = $request->only(['title', 'category', 'description', 'event_date', 'location', 'source', 'client_name']);
+        unset($validated['image']);
 
         if ($request->hasFile('image')) {
             /** @var \App\Services\StorageService $storageService */
             $storageService = app(\App\Services\StorageService::class);
             $storageFile = $storageService->store($request->user(), $request->file('image'), 'portfolio', 'public');
-            
-            // Delete old physical file using Storage::disk('public')->delete if needed, 
-            // but we really should fetch the old StorageFile and use StorageService->delete.
-            // For now, we update image_url.
-            $data['image_url'] = $storageFile->url;
+            $validated['image_url'] = $storageFile->url;
         }
 
-        $item->update($data);
+        $item->update($validated);
 
         return response()->json([
             'status' => true,

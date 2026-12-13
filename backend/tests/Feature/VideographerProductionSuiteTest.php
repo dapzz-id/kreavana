@@ -10,8 +10,10 @@ use App\Models\CreatorService;
 use App\Models\JobContract;
 use App\Models\Opportunity;
 use App\Models\OpportunityApplication;
+use App\Models\OpportunityReview;
 use App\Models\PortfolioItem;
 use App\Models\User;
+use Database\Seeders\VideographerDemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -199,5 +201,131 @@ class VideographerProductionSuiteTest extends TestCase
         $this->assertFalse($service->package_specs['includes_drone']);
         $this->assertTrue($service->package_specs['includes_vertical_reels']);
         $this->assertFalse($service->package_specs['includes_raw_footage']);
+    }
+
+    public function test_videographer_dashboard_aggregates_reviews_and_prioritizes_upcoming_shoots(): void
+    {
+        $videographer = User::factory()->create([
+            'role' => RoleType::Creator,
+            'sub_role' => CreatorSubRole::VIDEOGRAPHER->value,
+            'is_creator_approved' => true,
+        ]);
+        $client = User::factory()->create(['role' => RoleType::User]);
+
+        $opp = Opportunity::factory()->closed()->forUser($client->id)->create([
+            'title' => 'Proyek Video Event',
+            'sub_role_slug' => 'videographer',
+        ]);
+        $opp2 = Opportunity::factory()->closed()->forUser($client->id)->create([
+            'title' => 'Proyek Video Event 2',
+            'sub_role_slug' => 'videographer',
+        ]);
+
+        OpportunityReview::create([
+            'opportunity_id' => $opp->id,
+            'reviewer_id' => $client->id,
+            'creator_id' => $videographer->id,
+            'review_direction' => 'client_to_creator',
+            'rating' => 4.8,
+            'is_revealed' => true,
+            'dispute_status' => 'none',
+            'comment' => 'Sinematografi tajam dan delivery cepat.',
+        ]);
+
+        // Removed dispute review should be excluded from aggregate
+        OpportunityReview::create([
+            'opportunity_id' => $opp2->id,
+            'reviewer_id' => $client->id,
+            'creator_id' => $videographer->id,
+            'review_direction' => 'client_to_creator',
+            'rating' => 1.0,
+            'is_revealed' => true,
+            'dispute_status' => 'removed',
+        ]);
+
+        // Seed 7 past-due contracts + 1 upcoming H+2 contract to verify upcoming shoot prioritization
+        for ($i = 1; $i <= 7; $i++) {
+            JobContract::create([
+                'creator_id' => $videographer->id,
+                'client_id' => $client->id,
+                'title' => "Past Contract $i",
+                'agreed_price' => 1000000,
+                'escrow_amount' => 1000000,
+                'contract_status' => ContractStatus::Active,
+                'work_status' => WorkStatus::InProgress,
+                'scheduled_start_date' => now()->subDays(20 - $i)->toDateString(),
+            ]);
+        }
+
+        JobContract::create([
+            'creator_id' => $videographer->id,
+            'client_id' => $client->id,
+            'title' => 'Upcoming H-2 Shoot',
+            'agreed_price' => 5000000,
+            'escrow_amount' => 5000000,
+            'contract_status' => ContractStatus::Approved,
+            'work_status' => WorkStatus::Scheduled,
+            'scheduled_start_date' => now()->addDays(2)->toDateString(),
+        ]);
+
+        $res = $this->actingAsApi($videographer)
+            ->getJson('/api/client-dashboard/overview?role_type=creator');
+
+        $res->assertStatus(200);
+        $ws = $res->json('data.videographer_workspace');
+        $this->assertNotNull($ws);
+        $this->assertSame(1, $ws['summary']['reviews_count']);
+        $this->assertEquals(4.8, $ws['summary']['avg_rating']);
+        $this->assertSame(2, $ws['summary']['next_shoot_countdown_days']);
+        $this->assertSame('Upcoming H-2 Shoot', $ws['upcoming_shoots'][0]['title']);
+        $this->assertSame('H-2', $ws['upcoming_shoots'][0]['countdown_label']);
+    }
+
+    public function test_portfolio_store_validates_image_url_and_videographer_seeder_populates_empty_menus(): void
+    {
+        $videographer = User::factory()->create([
+            'email' => 'videographer@kreavana.id',
+            'username' => 'videographer_demo',
+            'role' => RoleType::Creator,
+            'sub_role' => CreatorSubRole::VIDEOGRAPHER->value,
+            'is_creator_approved' => true,
+        ]);
+        User::factory()->create([
+            'email' => 'client@kreavana.id',
+            'username' => 'client_demo',
+            'role' => RoleType::User,
+        ]);
+
+        // Reject unsafe javascript: URL
+        $this->actingAsApi($videographer)->postJson('/api/portfolio', [
+            'title' => 'Invalid Showreel',
+            'image_url' => 'javascript:alert(1)',
+        ])->assertStatus(422);
+
+        // Accept valid https URL
+        $this->actingAsApi($videographer)->postJson('/api/portfolio', [
+            'title' => 'Showreel URL Valid',
+            'category' => 'Commercial',
+            'image_url' => 'https://cdn.kreavana.com/showreel/valid.jpg',
+        ])->assertStatus(201);
+
+        $this->seed(VideographerDemoSeeder::class);
+
+        $pkgRes = $this->actingAsApi($videographer)
+            ->getJson('/api/creator-services/mine?category=creator_package&package_type=video_paket');
+        $pkgRes->assertStatus(200);
+        $this->assertCount(5, $pkgRes->json('data'));
+
+        $eqRes = $this->actingAsApi($videographer)
+            ->getJson('/api/creator-services/mine?package_type=video_equipment');
+        $eqRes->assertStatus(200);
+        $this->assertCount(5, $eqRes->json('data'));
+
+        $fresh = $videographer->fresh();
+        $this->assertNotEmpty($fresh->video_gear);
+        $this->assertNotEmpty($fresh->video_capabilities);
+        $this->assertNotEmpty($fresh->video_niches);
+        $this->assertNotEmpty($fresh->video_service_areas);
+        $this->assertGreaterThan(0, (int) $fresh->used_storage_bytes);
     }
 }

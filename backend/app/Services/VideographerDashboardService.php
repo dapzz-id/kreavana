@@ -73,9 +73,17 @@ class VideographerDashboardService
             })->sum('agreed_price');
         }
 
-        // Upcoming shoots (Call Sheet) with H-X countdown
+        // Upcoming shoots (Call Sheet) with H-X countdown — prioritize today/upcoming dates first
         $nearestShootDays = null;
-        $upcomingShoots = $upcomingContracts->take(6)->map(function (JobContract $c) use ($today, &$nearestShootDays) {
+        $orderedUpcomingContracts = $upcomingContracts->sortBy(function (JobContract $c) use ($today) {
+            if (!$c->scheduled_start_date) {
+                return [2, PHP_INT_MAX];
+            }
+            $diff = (int) $today->diffInDays($c->scheduled_start_date->copy()->startOfDay(), false);
+            return $diff >= 0 ? [0, $diff] : [1, abs($diff)];
+        })->values();
+
+        $upcomingShoots = $orderedUpcomingContracts->take(6)->map(function (JobContract $c) use ($today, &$nearestShootDays) {
             $ws = $c->work_status instanceof \BackedEnum ? $c->work_status->value : strtolower((string) $c->work_status);
             $ps = $c->payment_status instanceof \BackedEnum ? $c->payment_status->value : strtolower((string) ($c->payment_status ?? 'unpaid'));
 
@@ -207,11 +215,19 @@ class VideographerDashboardService
             ->where('status', 'active')
             ->count();
 
-        // Reviews summary
-        $reviewsQuery = OpportunityReview::where('reviewee_id', $userId)
-            ->where('direction', 'client_to_creator')
-            ->where('is_hidden', false)
-            ->where('moderation_status', '!=', 'removed');
+        // Reviews summary (visible, non-removed client_to_creator reviews)
+        $reviewsQuery = OpportunityReview::where('creator_id', $userId)
+            ->where(function ($dq) {
+                $dq->where('dispute_status', '!=', 'removed')->orWhereNull('dispute_status');
+            })
+            ->where(function ($dir) {
+                $dir->where('review_direction', 'client_to_creator')->orWhereNull('review_direction');
+            })
+            ->where(function ($rev) use ($now) {
+                $rev->where('is_revealed', true)
+                    ->orWhereNull('is_revealed')
+                    ->orWhere('reveal_at', '<=', $now);
+            });
         $reviewsCount = (clone $reviewsQuery)->count();
         $avgRating = $reviewsCount > 0 ? round((float) (clone $reviewsQuery)->avg('rating'), 2) : 0.0;
 
