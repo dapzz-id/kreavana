@@ -219,6 +219,113 @@ class _AdminVerificationScreenState extends State<AdminVerificationScreen>
     }
   }
 
+  void _showFlagFraudDialog(CreatorApplication app) {
+    final reasonCtrl = TextEditingController();
+    bool suspendUser = true;
+
+    showDialog(
+      context: context,
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('Tandai Dokumen Palsu & Blacklist'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Tindakan ini akan menolak pengajuan, memasukkan hash NIK/NIB ke daftar hitam permanen (Identity Blacklist), dan dapat membekukan akun pengguna.',
+                style: TextStyle(fontSize: 12.5, color: Colors.red),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: reasonCtrl,
+                maxLines: 3,
+                decoration: InputDecoration(
+                  hintText: 'Jelaskan temuan pemalsuan dokumen (min. 10 karakter)...',
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              CheckboxListTile(
+                value: suspendUser,
+                contentPadding: EdgeInsets.zero,
+                title: const Text(
+                  'Bekukan (Suspend) akun pengguna secara otomatis',
+                  style: TextStyle(fontSize: 12.5),
+                ),
+                onChanged: (v) => setDialogState(() => suspendUser = v ?? true),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogCtx),
+              child: const Text('Batal'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.red.shade900,
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () {
+                final reason = reasonCtrl.text.trim();
+                if (reason.length < 10) {
+                  _showError('Alasan pemalsuan minimal 10 karakter.');
+                  return;
+                }
+                Navigator.pop(dialogCtx);
+                _handleFlagFraud(app, reason, suspendUser);
+              },
+              child: const Text('Blacklist & Tolak'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _handleFlagFraud(
+    CreatorApplication app,
+    String reason,
+    bool suspendUser,
+  ) async {
+    final id = app.id;
+    if (id == null) return;
+    setState(() => _isLoading = true);
+    final result = await AdminService.flagDocumentFraud(
+      id,
+      reason,
+      suspendUser: suspendUser,
+    );
+    if (!mounted) return;
+    setState(() => _isLoading = false);
+    final isSuccess = result['success'] == true || result['status'] == true;
+    if (isSuccess) {
+      setState(() {
+        _pendingApps.removeWhere((a) => a.id == id);
+        _rejectedApps.insert(
+          0,
+          app.copyWith(status: 'rejected', adminNote: '[FRAUD/BLACKLIST] $reason'),
+        );
+      });
+      AppSweetAlert.warning(
+        context,
+        result['message']?.toString() ??
+            'Dokumen ditandai palsu & identitas masuk blacklist permanen.',
+        title: 'Blacklist Aktif',
+      );
+      _loadApplications();
+    } else {
+      AppSweetAlert.error(
+        context,
+        result['message']?.toString() ?? 'Gagal memproses blacklist dokumen.',
+        title: 'Gagal',
+      );
+    }
+  }
+
   void _showError(String msg) {
     AppSweetAlert.error(
       context,
@@ -605,9 +712,23 @@ class _AdminVerificationScreenState extends State<AdminVerificationScreen>
           ],
           if (showActions) ...[
             const SizedBox(height: 16),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
+            Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 10,
+              runSpacing: 8,
               children: [
+                OutlinedButton.icon(
+                  onPressed: () => _showFlagFraudDialog(app),
+                  icon: const Icon(Icons.gpp_bad_rounded, size: 16),
+                  label: const Text('Palsu & Blacklist'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.red.shade900,
+                    side: BorderSide(color: Colors.red.shade900),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                ),
                 OutlinedButton(
                   onPressed: () => _showRejectDialog(app),
                   style: OutlinedButton.styleFrom(
@@ -619,7 +740,6 @@ class _AdminVerificationScreenState extends State<AdminVerificationScreen>
                   ),
                   child: const Text('Tolak'),
                 ),
-                const SizedBox(width: 12),
                 ElevatedButton(
                   onPressed: () => _handleApprove(app),
                   style: ElevatedButton.styleFrom(

@@ -21,6 +21,7 @@ class RecommendationService {
     String? region,
     String? startDate,
     String? endDate,
+    bool risingOnly = false,
     int page = 1,
     int perPage = 20,
     CancelToken? cancelToken,
@@ -45,6 +46,9 @@ class RecommendationService {
       }
       if (endDate != null && endDate.isNotEmpty) {
         queryParameters['end_date'] = endDate;
+      }
+      if (risingOnly) {
+        queryParameters['rising_only'] = '1';
       }
 
       final response = await DioClient.instance.dio.get(

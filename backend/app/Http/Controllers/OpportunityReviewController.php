@@ -18,24 +18,64 @@ class OpportunityReviewController extends Controller
     use ApiResponse;
 
     /**
-     * Get reviews submitted for a specific opportunity.
+     * Get reviews submitted for a specific opportunity (only publicly visible or authored by current user).
      */
-    public function getOpportunityReviews($opportunityId)
+    public function getOpportunityReviews(Request $request, $opportunityId)
     {
+        $viewerId = $request->user()?->id;
         $reviews = OpportunityReview::with([
             'reviewer:id,name,username,avatar_url,role,sub_role',
             'creator:id,name,username,avatar_url,role,sub_role'
         ])
             ->where('opportunity_id', $opportunityId)
+            ->where(function ($q) {
+                $q->where('dispute_status', '!=', 'removed')->orWhereNull('dispute_status');
+            })
+            ->where(function ($q) use ($viewerId) {
+                $q->where('is_revealed', true)
+                  ->orWhereNull('is_revealed')
+                  ->orWhere('reveal_at', '<=', now());
+                if ($viewerId) {
+                    $q->orWhere('reviewer_id', $viewerId);
+                }
+            })
             ->latest()
             ->get();
 
         return $this->successResponse('Daftar ulasan proyek berhasil diambil.', $reviews->toArray());
     }
 
+    /**
+     * Check whether two users belong to the same organization/sub-account team (anti-collusion).
+     */
+    private function isSameOrganizationOrTeam(User $a, User $b): bool
+    {
+        if ($a->id === $b->id) {
+            return true;
+        }
+
+        // Check InstitutionSubAccount linkage
+        $aSub = $a->institutionSubAccount;
+        $bSub = $b->institutionSubAccount;
+        if ($aSub && $aSub->institution_id === $b->id) return true;
+        if ($bSub && $bSub->institution_id === $a->id) return true;
+        if ($aSub && $bSub && $aSub->institution_id === $bSub->institution_id) return true;
+
+        // Check InstitutionResource members linkage
+        $aMember = \App\Models\InstitutionResource::findCachedMemberRecord($a);
+        $bMember = \App\Models\InstitutionResource::findCachedMemberRecord($b);
+        $aOrg = $aMember ? $aMember->user_id : $a->id;
+        $bOrg = $bMember ? $bMember->user_id : $b->id;
+        if ($aOrg === $bOrg && ($aMember !== null || $bMember !== null)) {
+            return true;
+        }
+
+        return false;
+    }
+
     public function store(Request $request, $opportunityId)
     {
-        $request->validate([
+        $validated = $request->validate([
             'creator_id'    => 'required|uuid|exists:users,id',
             'rating'        => 'required|numeric|min:1.0|max:5.0',
             'comment'       => 'nullable|string|max:1000',
@@ -43,9 +83,16 @@ class OpportunityReviewController extends Controller
             'delivery_days' => 'nullable|integer|min:0',
         ]);
 
-        return DB::transaction(function () use ($request, $opportunityId) {
-            $opportunity = Opportunity::lockForUpdate()->find($opportunityId);
+        return DB::transaction(function () use ($request, $validated, $opportunityId) {
+            $reviewer = $request->user();
+            $targetUserId = $validated['creator_id'];
 
+            // 1. Anti-self rating
+            if ($reviewer->id === $targetUserId) {
+                return $this->errorResponse('Anda tidak dapat memberikan rating kepada akun Anda sendiri.', 422);
+            }
+
+            $opportunity = Opportunity::lockForUpdate()->find($opportunityId);
             if (!$opportunity) {
                 return $this->errorResponse('Opportunity not found.', 404);
             }
@@ -54,9 +101,22 @@ class OpportunityReviewController extends Controller
                 return $this->errorResponse('You can only review completed opportunities.', 400);
             }
 
-            $isPoster = ($opportunity->posted_by === $request->user()->id);
+            $targetUser = User::find($targetUserId);
+            if (!$targetUser) {
+                return $this->errorResponse('Pengguna tujuan ulasan tidak ditemukan.', 404);
+            }
+
+            // 2. Anti-team / anti-sub-account collusion
+            if ($this->isSameOrganizationOrTeam($reviewer, $targetUser)) {
+                return $this->errorResponse(
+                    'Sesama anggota tim atau sub-akun dalam organisasi yang sama tidak diperbolehkan saling memberi rating.',
+                    403
+                );
+            }
+
+            $isPoster = ($opportunity->posted_by === $reviewer->id);
             $isApprovedCreator = OpportunityApplication::where('opportunity_id', $opportunityId)
-                ->where('creator_id', $request->user()->id)
+                ->where('creator_id', $reviewer->id)
                 ->where('status', 'approved')
                 ->exists();
 
@@ -64,27 +124,96 @@ class OpportunityReviewController extends Controller
                 return $this->errorResponse('Unauthorized to review this opportunity.', 403);
             }
 
+            // 3. Strict directional check:
+            // - Poster may ONLY review an approved creator when opportunity uses applications,
+            //   or a non-same-org creator on legacy/direct closed opportunities without application records.
+            // - Approved creator may ONLY review the opportunity poster (NEVER fellow team/EO creators)
+            $reviewDirection = 'client_to_creator';
+            if ($isPoster) {
+                $hasApplications = OpportunityApplication::where('opportunity_id', $opportunityId)->exists();
+                if ($hasApplications) {
+                    $targetIsApproved = OpportunityApplication::where('opportunity_id', $opportunityId)
+                        ->where('creator_id', $targetUserId)
+                        ->where('status', 'approved')
+                        ->exists();
+                    if (!$targetIsApproved) {
+                        return $this->errorResponse('Pembuat acara hanya dapat menilai kreator yang disetujui pada proyek ini.', 403);
+                    }
+                }
+                $reviewDirection = 'client_to_creator';
+            } else {
+                if ($targetUserId !== $opportunity->posted_by) {
+                    return $this->errorResponse(
+                        'Sesama kreator/tim EO dalam satu acara tidak dapat saling memberi rating; Anda hanya dapat menilai klien/pemilik acara.',
+                        403
+                    );
+                }
+                $reviewDirection = 'creator_to_client';
+            }
+
             $existingReview = OpportunityReview::where('opportunity_id', $opportunityId)
-                ->where('reviewer_id', $request->user()->id)
-                ->where('creator_id', $request->creator_id)
+                ->where('reviewer_id', $reviewer->id)
+                ->where('creator_id', $targetUserId)
                 ->lockForUpdate()
                 ->first();
 
             if ($existingReview) {
-                return $this->errorResponse('You have already reviewed this party for this opportunity.', 400);
+                return $this->errorResponse('You have already reviewed this creator for this opportunity.', 400);
             }
 
+            // 4. Double-Blind Review (anti-revenge rating):
+            // Hidden until the opposing party also submits OR 7 days have passed.
+            $counterpartReview = OpportunityReview::where('opportunity_id', $opportunityId)
+                ->where('reviewer_id', $targetUserId)
+                ->where('creator_id', $reviewer->id)
+                ->lockForUpdate()
+                ->first();
+
+            $shouldRevealNow = $counterpartReview !== null;
+            $revealAt = $shouldRevealNow ? now() : now()->addDays(7);
+
             $review = OpportunityReview::create([
-                'opportunity_id' => $opportunity->id,
-                'reviewer_id'    => $request->user()->id,
-                'creator_id'     => $request->creator_id,
-                'rating'         => $request->rating,
-                'is_on_time'     => $request->has('is_on_time') ? (bool) $request->is_on_time : null,
-                'delivery_days'  => $request->delivery_days,
-                'comment'        => $request->comment,
+                'opportunity_id'   => $opportunity->id,
+                'reviewer_id'      => $reviewer->id,
+                'creator_id'       => $targetUserId,
+                'review_direction' => $reviewDirection,
+                'rating'           => $validated['rating'],
+                'is_on_time'       => array_key_exists('is_on_time', $validated) ? (bool) $validated['is_on_time'] : null,
+                'delivery_days'    => $validated['delivery_days'] ?? null,
+                'comment'          => $validated['comment'] ?? null,
+                'is_revealed'      => $shouldRevealNow,
+                'reveal_at'        => $revealAt,
+                'dispute_status'   => 'none',
             ]);
 
-            if ($review->rating > 4.0 && $review->creator && method_exists($review->creator, 'updatePerformanceBoost')) {
+            if ($counterpartReview && !$counterpartReview->is_revealed) {
+                $counterpartReview->update([
+                    'is_revealed' => true,
+                    'reveal_at' => now(),
+                ]);
+            }
+
+            // 5. Only client_to_creator reviews with verified paid/completed contract (or legacy closed opportunity without contract records) boost creator ranking
+            $hasAnyContractForOpportunity = \App\Models\JobContract::where('opportunity_id', $opportunity->id)->exists();
+            $hasVerifiedPaidContract = \App\Models\JobContract::where('opportunity_id', $opportunity->id)
+                ->where('creator_id', $targetUserId)
+                ->where(function ($q) {
+                    $q->where('work_status', 'completed')
+                      ->orWhereIn('payment_status', ['paid', 'escrow_held', 'released']);
+                })
+                ->exists();
+
+            $eligibleForBoost = $hasVerifiedPaidContract
+                || in_array($opportunity->escrow_status, ['held', 'released', 'completed', 'paid'], true)
+                || !$hasAnyContractForOpportunity;
+
+            if (
+                $reviewDirection === 'client_to_creator'
+                && $review->rating > 4.0
+                && $eligibleForBoost
+                && $review->creator
+                && method_exists($review->creator, 'updatePerformanceBoost')
+            ) {
                 CreatorPerformanceEvent::firstOrCreate(
                     [
                         'user_id'      => $review->creator_id,
@@ -100,8 +229,97 @@ class OpportunityReviewController extends Controller
                 $review->creator->updatePerformanceBoost();
             }
 
-            return $this->successResponse('Review submitted successfully.', $review->toArray());
+            $payload = $review->toArray();
+            $payload['blind_notice'] = $shouldRevealNow
+                ? 'Ulasan kedua pihak kini sudah terbuka secara bersamaan.'
+                : 'Ulasan disimpan secara Double-Blind dan akan terbuka otomatis setelah pihak lawan mengisi ulasan atau dalam 7 hari.';
+
+            return $this->successResponse('Review submitted successfully.', $payload);
         });
+    }
+
+    /**
+     * POST /api/reviews/{id}/dispute
+     * Banding ulasan (Review Dispute) jika pihak yang dinilai merasa mendapat rating balas dendam / tidak sesuai fakta.
+     */
+    public function disputeReview(Request $request, string $reviewId)
+    {
+        $validated = $request->validate([
+            'reason' => 'required|string|min:10|max:1000',
+            'evidence_url' => 'nullable|url|max:500',
+        ]);
+
+        $user = $request->user();
+        $review = OpportunityReview::find($reviewId);
+        if (!$review) {
+            return $this->errorResponse('Ulasan tidak ditemukan.', 404);
+        }
+
+        // Only the reviewed party (creator_id = recipient of review) or admin can dispute
+        if ($review->creator_id !== $user->id && $user->role !== \App\Enums\RoleType::Admin) {
+            return $this->errorResponse('Anda tidak memiliki izin untuk mengajukan banding pada ulasan ini.', 403);
+        }
+
+        if ($review->dispute_status === 'pending') {
+            return $this->errorResponse('Banding ulasan ini sedang ditinjau oleh Admin.', 422);
+        }
+        if ($review->dispute_status === 'removed') {
+            return $this->errorResponse('Ulasan ini sudah dihapus oleh moderasi Admin.', 422);
+        }
+
+        $review->update([
+            'dispute_status' => 'pending',
+            'dispute_reason' => $validated['reason'],
+            'dispute_evidence_url' => $validated['evidence_url'] ?? null,
+            'disputed_by' => $user->id,
+            'disputed_at' => now(),
+        ]);
+
+        return $this->successResponse(
+            'Banding ulasan berhasil diajukan dan akan dimoderasi oleh tim Admin berdasarkan bukti kontrak & chat.',
+            $review->fresh()->toArray()
+        );
+    }
+
+    /**
+     * POST /api/admin/reviews/{id}/moderate
+     * Moderasi banding ulasan oleh Admin (upheld / removed).
+     */
+    public function moderateReview(Request $request, string $reviewId)
+    {
+        $validated = $request->validate([
+            'decision' => 'required|string|in:upheld,removed',
+            'moderation_note' => 'nullable|string|max:500',
+        ]);
+
+        $admin = $request->user();
+        $review = OpportunityReview::find($reviewId);
+        if (!$review) {
+            return $this->errorResponse('Ulasan tidak ditemukan.', 404);
+        }
+
+        $review->update([
+            'dispute_status' => $validated['decision'],
+            'moderated_by' => $admin->id,
+            'moderation_note' => $validated['moderation_note'] ?? null,
+        ]);
+
+        if ($validated['decision'] === 'removed') {
+            CreatorPerformanceEvent::where('event_type', 'project_rating')
+                ->where('reference_id', $review->id)
+                ->update(['is_active' => false]);
+
+            if ($review->creator && method_exists($review->creator, 'updatePerformanceBoost')) {
+                $review->creator->updatePerformanceBoost();
+            }
+        }
+
+        return $this->successResponse(
+            $validated['decision'] === 'removed'
+                ? 'Ulasan telah dihapus dari perhitungan rating publik.'
+                : 'Ulasan dipertahankan setelah tinjauan moderasi.',
+            $review->fresh()->toArray()
+        );
     }
 
     /**
@@ -114,7 +332,8 @@ class OpportunityReviewController extends Controller
         $search = $request->query('search');
         $ratingFilter = $request->query('rating');
 
-        $query = OpportunityReview::with(['reviewer', 'creator', 'opportunity']);
+        $query = OpportunityReview::with(['reviewer', 'creator', 'opportunity'])
+            ->visiblePublicly();
 
         if ($creatorId) {
             $query->where('creator_id', $creatorId);
@@ -180,6 +399,9 @@ class OpportunityReviewController extends Controller
                 'comment' => $r->comment ?? '',
                 'helpfulCount' => (int) ($r->helpful_count ?? 0),
                 'isHelpful' => false,
+                'review_direction' => $r->review_direction ?? 'client_to_creator',
+                'dispute_status' => $r->dispute_status ?? 'none',
+                'creator_id' => $r->creator_id,
                 'created_at' => $r->created_at?->toIso8601String(),
             ];
         });
@@ -256,6 +478,7 @@ class OpportunityReviewController extends Controller
 
         $oppReviews = OpportunityReview::with(['reviewer:id,name,avatar_url,sub_role'])
             ->where('creator_id', $creatorId)
+            ->visiblePublicly()
             ->selectRaw("
                 id,
                 creator_id,

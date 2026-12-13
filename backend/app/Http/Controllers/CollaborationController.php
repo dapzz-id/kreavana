@@ -116,10 +116,15 @@ class CollaborationController extends Controller
     public function store(Request $request)
     {
         $user = Auth::user();
-        if ($user && $user->role !== RoleType::Creator && $user->role !== RoleType::Admin) {
+        $canCreateCollaboration = $user && (
+            $user->role === RoleType::Creator
+            || $user->role === RoleType::Admin
+            || $user->isInstitution()
+        );
+        if (!$canCreateCollaboration) {
             return response()->json([
                 'status'  => false,
-                'message' => 'Hanya akun kreator yang dapat mengajukan proyek kolaborasi.',
+                'message' => 'Hanya akun kreator atau institusi yang dapat mengajukan proyek kolaborasi.',
             ], 403);
         }
 
@@ -174,7 +179,9 @@ class CollaborationController extends Controller
                     ];
                 }
             }
-            CollaborationMember::insert($members);
+            foreach ($members as $memberRow) {
+                CollaborationMember::create($memberRow);
+            }
 
             $collaboration->load(['requester:id,name,avatar_url,sub_role', 'members.user:id,name,avatar_url,sub_role']);
 

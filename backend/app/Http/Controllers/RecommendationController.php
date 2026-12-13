@@ -25,8 +25,10 @@ class RecommendationController extends Controller
             'category',
             'region',
             'start_date',
-            'end_date'
+            'end_date',
+            'rising_only',
         ]);
+        $filters['rising_only'] = filter_var($filters['rising_only'] ?? false, FILTER_VALIDATE_BOOLEAN);
 
         $page = (int) $request->input('page', 1);
         $perPage = (int) $request->input('per_page', 20);
@@ -87,6 +89,11 @@ class RecommendationController extends Controller
             };
             $totalReviews = (int) ($creator->total_marketplace_reviews_count ?? $creator->positive_marketplace_reviews_count ?? 0)
                 + (int) ($creator->total_contract_reviews_count ?? $creator->positive_contract_reviews_count ?? 0);
+            $completedContracts = (int) ($creator->completed_contracts_count ?? 0);
+            $totalContracts = (int) ($creator->total_contracts_count ?? 0);
+            $portfolioCount = (int) ($creator->portfolio_items_count ?? $creator->portfolioItems?->count() ?? 0);
+            $completionRate = $totalContracts > 0 ? round(($completedContracts / $totalContracts) * 100, 1) : null;
+            $isRisingTalent = $completedContracts <= 2 && $portfolioCount >= 1;
 
             return [
                 'id' => $creator->id,
@@ -101,6 +108,10 @@ class RecommendationController extends Controller
                 'starting_price' => $minPrice !== null ? 'Rp ' . number_format((float) $minPrice, 0, ',', '.') : null,
                 'is_verified' => (bool) ($creator->is_creator_approved || $creator->is_verified || $creator->email_verified_at !== null),
                 'review_count' => $totalReviews,
+                'completed_contracts_count' => $completedContracts,
+                'portfolio_count' => $portfolioCount,
+                'completion_rate' => $completionRate,
+                'is_rising_talent' => $isRisingTalent,
                 'performance_boost' => $creator->performance_boost,
                 'positive_marketplace_reviews_count' => $creator->positive_marketplace_reviews_count,
                 'positive_contract_reviews_count' => $creator->positive_contract_reviews_count,

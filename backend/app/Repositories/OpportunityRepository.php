@@ -67,13 +67,33 @@ class OpportunityRepository extends BaseRepository
 
     public function getMapLocations(string|array $subRole = 'all', ?float $lat = null, ?float $lng = null, ?float $radiusKm = null)
     {
+        $today = now()->toDateString();
+
         $query = $this->model->with([
             'user:id,name,username,avatar_url,sub_role',
             'requirements',
         ])
             ->where('status', 'open')
             ->whereNotNull('latitude')
-            ->whereNotNull('longitude');
+            ->whereNotNull('longitude')
+            // Auto-hide expired events/opportunities whose end/event/deadline date has passed
+            ->where(function ($q) use ($today) {
+                $q->where(function ($sub) use ($today) {
+                    $sub->whereNotNull('event_end_date')
+                        ->whereDate('event_end_date', '>=', $today);
+                })->orWhere(function ($sub) use ($today) {
+                    $sub->whereNull('event_end_date')
+                        ->whereNotNull('event_date')
+                        ->whereDate('event_date', '>=', $today);
+                })->orWhere(function ($sub) use ($today) {
+                    $sub->whereNull('event_end_date')
+                        ->whereNull('event_date')
+                        ->where(function ($d) use ($today) {
+                            $d->whereNull('deadline')
+                              ->orWhereDate('deadline', '>=', $today);
+                        });
+                });
+            });
 
         $subRoles = is_array($subRole) ? array_filter($subRole) : ($subRole !== 'all' ? [$subRole] : []);
         if (!empty($subRoles)) {

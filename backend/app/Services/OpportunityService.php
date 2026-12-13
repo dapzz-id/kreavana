@@ -257,15 +257,20 @@ class OpportunityService extends BaseService
                 ->lockForUpdate()
                 ->firstOrFail();
 
+            if ($opp->posted_by === $creatorId) {
+                abort(422, 'Anda tidak dapat melamar pada peluang/acara yang Anda buat sendiri.');
+            }
+
             if ($isInstitution && $creator->role !== RoleType::Creator && $creator->role !== RoleType::Admin) {
+                $isInterInstitutionTarget = ($opp->user?->isInstitution() ?? false) && $opp->posted_by !== $creatorId;
                 $isInternshipTarget = ($opp->user?->isCorporate() ?? false)
                     || str_contains(strtolower((string) $opp->sub_role_slug), 'magang')
                     || str_contains(strtolower((string) $opp->title), 'magang')
                     || str_contains(strtolower((string) $opp->title), 'intern')
                     || str_contains(strtolower((string) $opp->description), 'magang')
                     || str_contains(strtolower((string) $opp->description), 'intern');
-                if (!$isInternshipTarget) {
-                    abort(403, 'Akun institusi hanya dapat melamar pada program atau lowongan magang corporate.');
+                if (!$isInternshipTarget && !$isInterInstitutionTarget) {
+                    abort(403, 'Akun institusi dapat melamar program magang corporate atau berkolaborasi pada peluang sesama institusi.');
                 }
             }
 
@@ -1884,14 +1889,31 @@ class OpportunityService extends BaseService
             $walletTx->save();
 
             // Sinkronisasi dengan JobContract
+            $isContractCompleted = ($app->payment_status === 'paid' && $app->worker_progress >= 100);
             JobContract::where('opportunity_id', $opp->id)
                 ->where('creator_id', $app->creator_id)
                 ->update([
                     'paid_amount' => $newPaidTotal,
                     'payment_status' => $app->payment_status,
                     'payment_terms' => $terms,
-                    'work_status' => ($app->payment_status === 'paid' && $app->worker_progress >= 100) ? WorkStatus::Completed : WorkStatus::InProgress,
+                    'work_status' => $isContractCompleted ? WorkStatus::Completed : WorkStatus::InProgress,
                 ]);
+
+            // Auto-credit verified completion boost so creator advances even if client never rates
+            if ($isContractCompleted && $creator && method_exists($creator, 'updatePerformanceBoost')) {
+                \App\Models\CreatorPerformanceEvent::firstOrCreate(
+                    [
+                        'user_id' => $creator->id,
+                        'event_type' => 'verified_completion',
+                        'reference_id' => (string) $app->id,
+                    ],
+                    [
+                        'bonus_percentage' => 0.5,
+                        'is_active' => true,
+                    ]
+                );
+                $creator->updatePerformanceBoost();
+            }
 
             // Notifikasi ke Kreator
             $this->notificationRepo->create([
@@ -2004,6 +2026,21 @@ class OpportunityService extends BaseService
                                 'auto_released_at' => now(),
                                 'work_status' => WorkStatus::Completed,
                             ]);
+
+                        if (method_exists($creator, 'updatePerformanceBoost')) {
+                            \App\Models\CreatorPerformanceEvent::firstOrCreate(
+                                [
+                                    'user_id' => $creator->id,
+                                    'event_type' => 'verified_completion',
+                                    'reference_id' => (string) $app->id,
+                                ],
+                                [
+                                    'bonus_percentage' => 0.5,
+                                    'is_active' => true,
+                                ]
+                            );
+                            $creator->updatePerformanceBoost();
+                        }
 
                         $this->notificationRepo->create([
                             'user_id' => $creator->id,

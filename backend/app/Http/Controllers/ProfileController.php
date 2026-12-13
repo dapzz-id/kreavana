@@ -182,7 +182,7 @@ class ProfileController extends Controller
 
     public function applyClientVerification(Request $request)
     {
-        $request->validate([
+        $validated = $request->validate([
             'nik' => 'required|regex:/^\d{16}$/',
             'full_name_ktp' => 'required|string|min:3|max:150',
             'birth_place' => 'nullable|string|max:100',
@@ -195,7 +195,7 @@ class ProfileController extends Controller
         $user = Auth::guard('api')->user();
 
         try {
-            $app = $this->profileService->applyClientVerification($user->id, $request->all());
+            $app = $this->profileService->applyClientVerification($user->id, $validated);
             return $this->successResponse('Pengajuan verifikasi KTP klien berhasil dikirim.', ['application' => $app]);
         } catch (Exception $e) {
             $code = $e->getCode();

@@ -13,6 +13,7 @@ class OpportunityReview extends Model
         'opportunity_id',
         'reviewer_id',
         'creator_id',
+        'review_direction',
         'rating',
         'is_on_time',
         'delivery_days',
@@ -20,6 +21,15 @@ class OpportunityReview extends Model
         'reviewer_role',
         'reviewer_company',
         'helpful_count',
+        'is_revealed',
+        'reveal_at',
+        'dispute_status',
+        'dispute_reason',
+        'dispute_evidence_url',
+        'disputed_by',
+        'disputed_at',
+        'moderated_by',
+        'moderation_note',
     ];
 
     protected $casts = [
@@ -27,7 +37,27 @@ class OpportunityReview extends Model
         'is_on_time'    => 'boolean',
         'delivery_days' => 'integer',
         'helpful_count' => 'integer',
+        'is_revealed'   => 'boolean',
+        'reveal_at'     => 'datetime',
+        'disputed_at'   => 'datetime',
     ];
+
+    /**
+     * Scope: only reviews visible to the public (revealed or past reveal_at) and not removed by moderation.
+     */
+    public function scopeVisiblePublicly($query)
+    {
+        return $query
+            ->where(function ($q) {
+                $q->where('dispute_status', '!=', 'removed')
+                  ->orWhereNull('dispute_status');
+            })
+            ->where(function ($q) {
+                $q->where('is_revealed', true)
+                  ->orWhereNull('is_revealed')
+                  ->orWhere('reveal_at', '<=', now());
+            });
+    }
 
     public function opportunity()
     {

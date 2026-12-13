@@ -1628,7 +1628,64 @@ class _StorageManagementScreenState extends State<StorageManagementScreen> {
               ],
             ],
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 16),
+          // Cloud storage clarity banner + Clear local cache button
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: isDark
+                  ? const Color(0xFF0F2922)
+                  : const Color(0xFFECFDF5),
+              borderRadius: BorderRadius.circular(AppTheme.radiusMD),
+              border: Border.all(
+                color: const Color(0xFF10B981).withValues(alpha: 0.35),
+              ),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.cloud_outlined,
+                  color: Color(0xFF059669),
+                  size: 22,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Penyimpanan Cloud Kreavana (MinIO/S3): File tersimpan di server cloud dan tidak memakan memori internal HP/laptop Anda. Hanya cache gambar sementara yang disimpan lokal.',
+                    style: TextStyle(
+                      fontSize: 12,
+                      height: 1.4,
+                      color: isDark ? Colors.white70 : const Color(0xFF065F46),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                OutlinedButton.icon(
+                  onPressed: () {
+                    PaintingBinding.instance.imageCache.clear();
+                    PaintingBinding.instance.imageCache.clearLiveImages();
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Cache gambar lokal berhasil dibersihkan.'),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.cleaning_services_rounded, size: 15),
+                  label: const Text(
+                    'Bersihkan Cache',
+                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF059669),
+                    side: const BorderSide(color: Color(0xFF10B981)),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
 
           // Big usage stat & percentage
           Row(
