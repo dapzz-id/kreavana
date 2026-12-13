@@ -15,12 +15,14 @@ class MfaChallengeScreen extends StatefulWidget {
   final String mfaToken;
   final String maskedEmail;
   final int expiresInSeconds;
+  final bool isAddAccount;
 
   const MfaChallengeScreen({
     super.key,
     required this.mfaToken,
     this.maskedEmail = '',
     this.expiresInSeconds = 300,
+    this.isAddAccount = false,
   });
 
   @override
@@ -108,12 +110,14 @@ class _MfaChallengeScreenState extends State<MfaChallengeScreen> {
     final result = await AuthService.verifyMfaLogin(
       mfaToken: widget.mfaToken,
       code: normalizedCode,
+      isAddAccount: widget.isAddAccount,
     );
 
     if (!mounted) return;
 
     if (result['success'] == true) {
-      currentUserNotifier.value = result['user'];
+      final loggedUser = result['user'];
+      currentUserNotifier.value = loggedUser;
       final usedRecovery = result['used_recovery_code'] == true;
       final remaining = result['recovery_codes_remaining'] ?? 0;
 
@@ -135,7 +139,11 @@ class _MfaChallengeScreenState extends State<MfaChallengeScreen> {
       }
 
       if (mounted) {
-        context.go(AppRoutes.beranda);
+        context.go(
+          loggedUser?.isAdmin == true
+              ? AppRoutes.adminDashboard
+              : AppRoutes.beranda,
+        );
       }
       return;
     }

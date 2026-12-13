@@ -11,6 +11,8 @@ import '../../../services/fcm_service.dart';
 import '../../../services/encryption_service.dart';
 import '../../../services/sidebar_scroll_manager.dart';
 import '../../../services/presence_service.dart';
+import '../../../services/multi_account_service.dart';
+import '../../../services/user_store.dart';
 
 class AuthService {
   /// Register user baru
@@ -32,12 +34,15 @@ class AuthService {
     return result;
   }
 
-  /// Login dan simpan session
+  /// Login dan simpan session (mendukung mode multi-account max 2 akun)
   static Future<Map<String, dynamic>> login({
     required String usernameOrEmail,
     required String password,
     String? turnstileToken,
+    bool isAddAccount = false,
   }) async {
+    await MultiAccountService.instance.initialize();
+
     final result = await ApiService.post('auth/login', {
       'email': usernameOrEmail,
       'password': password,
@@ -55,6 +60,7 @@ class AuthService {
           'mfa_token': data['mfa_token']?.toString() ?? '',
           'masked_email': data['masked_email']?.toString() ?? '',
           'expires_in': data['expires_in'] ?? 300,
+          'is_add_account': isAddAccount,
           'message': result['message'] ??
               'Masukkan kode 6 digit dari aplikasi Authenticator Anda.',
         };
@@ -67,17 +73,29 @@ class AuthService {
         return {'success': false, 'message': 'Login gagal.'};
       }
 
-      authSignedOutNotifier.value = false;
-      await saveTokens(access: accessToken, refresh: refreshToken);
-
       Map<String, dynamic>? userDataToSave;
 
       if (data['user'] is Map<String, dynamic>) {
         userDataToSave = Map<String, dynamic>.from(data['user'] as Map);
       }
 
+      // Cek batas maksimal 2 akun SEBELUM menimpa token aktif apabila userData sudah tersedia
+      if (userDataToSave != null) {
+        final candidateId = userDataToSave['id']?.toString() ?? '';
+        if (isAddAccount &&
+            MultiAccountService.instance.isFull &&
+            !MultiAccountService.instance.containsUser(candidateId)) {
+          return {
+            'success': false,
+            'message':
+                'Maksimal ${MultiAccountService.maxAccounts} akun dapat login bersamaan. Keluar dari salah satu akun terlebih dahulu.',
+          };
+        }
+      }
+
       // If user data was not in login response, fallback to profile/identity
       if (userDataToSave == null) {
+        await saveTokens(access: accessToken, refresh: refreshToken?.toString());
         final profileResult = await ApiService.get('profile/identity');
         if (profileResult['status'] == true && profileResult['data'] != null) {
           final pData = profileResult['data'] is Map<String, dynamic>
@@ -90,8 +108,21 @@ class AuthService {
       }
 
       if (userDataToSave != null) {
-        await saveUserData(userDataToSave);
         final user = UserModel.fromJson(userDataToSave);
+        final saved = await MultiAccountService.instance.saveAuthenticatedAccount(
+          user: user,
+          rawUserData: userDataToSave,
+          accessToken: accessToken,
+          refreshToken: refreshToken?.toString(),
+          activate: true,
+        );
+
+        if (!saved.success) {
+          return {
+            'success': false,
+            'message': saved.message ?? 'Gagal menyimpan sesi akun.',
+          };
+        }
 
         // Run non-critical background services after first frame without blocking UI
         _schedulePostLoginBackgroundInit(user, accessToken);
@@ -112,8 +143,17 @@ class AuthService {
     return result;
   }
 
-  /// Logout dan clear session
-  static Future<void> logout() async {
+  /// Logout akun aktif (otomatis beralih ke akun ke-2 jika masih ada sesi tersimpan)
+  static Future<AccountLogoutResult> logout() async {
+    await MultiAccountService.instance.initialize();
+    final activeId =
+        MultiAccountService.instance.activeUserId ?? currentUserNotifier.value?.id;
+    if (activeId != null &&
+        activeId.isNotEmpty &&
+        MultiAccountService.instance.containsUser(activeId)) {
+      return await MultiAccountService.instance.logoutAccount(activeId);
+    }
+
     try {
       await ApiService.post('auth/logout', {});
     } finally {
@@ -122,6 +162,11 @@ class AuthService {
       SidebarScrollManager.reset();
       await clearSession();
     }
+    return const AccountLogoutResult(
+      switchedToAnotherAccount: false,
+      activeUser: null,
+      loggedOutCompletely: true,
+    );
   }
 
   static Future<void> saveTokens({
@@ -204,6 +249,7 @@ class AuthService {
   /// Update user data lokal setelah perubahan
   static Future<void> updateLocalUser(UserModel user) async {
     await saveUserData(user.toJson());
+    await MultiAccountService.instance.syncUserProfile(user);
   }
 
   /// Ubah kata sandi user yang sedang login
@@ -235,7 +281,10 @@ class AuthService {
     String? email,
     String? name,
     String? photoUrl,
+    bool isAddAccount = false,
   }) async {
+    await MultiAccountService.instance.initialize();
+
     final result = await ApiService.post('auth/social', {
       'provider': provider,
       'id_token': idToken,
@@ -255,6 +304,7 @@ class AuthService {
           'mfa_token': data['mfa_token']?.toString() ?? '',
           'masked_email': data['masked_email']?.toString() ?? '',
           'expires_in': data['expires_in'] ?? 300,
+          'is_add_account': isAddAccount,
           'message': result['message'] ??
               'Masukkan kode 6 digit dari aplikasi Authenticator Anda.',
         };
@@ -269,16 +319,27 @@ class AuthService {
         return {'success': false, 'message': 'Login gagal.'};
       }
 
-      authSignedOutNotifier.value = false;
-      await saveTokens(access: token, refresh: refreshToken);
-
       // Use user payload from social login response directly to avoid extra blocking HTTP round-trip
       Map<String, dynamic>? userDataToSave;
       if (data['user'] is Map<String, dynamic>) {
         userDataToSave = Map<String, dynamic>.from(data['user'] as Map);
       }
 
+      if (userDataToSave != null) {
+        final candidateId = userDataToSave['id']?.toString() ?? '';
+        if (isAddAccount &&
+            MultiAccountService.instance.isFull &&
+            !MultiAccountService.instance.containsUser(candidateId)) {
+          return {
+            'success': false,
+            'message':
+                'Maksimal ${MultiAccountService.maxAccounts} akun dapat login bersamaan. Keluar dari salah satu akun terlebih dahulu.',
+          };
+        }
+      }
+
       if (userDataToSave == null) {
+        await saveTokens(access: token, refresh: refreshToken?.toString());
         final profileResult = await ApiService.get('profile/identity');
         if (profileResult['status'] == true && profileResult['data'] != null) {
           userDataToSave = profileResult['data'] is Map<String, dynamic>
@@ -299,8 +360,21 @@ class AuthService {
       }
 
       if (userDataToSave != null) {
-        await saveUserData(userDataToSave);
         final user = UserModel.fromJson(userDataToSave);
+        final saved = await MultiAccountService.instance.saveAuthenticatedAccount(
+          user: user,
+          rawUserData: userDataToSave,
+          accessToken: token,
+          refreshToken: refreshToken?.toString(),
+          activate: true,
+        );
+
+        if (!saved.success) {
+          return {
+            'success': false,
+            'message': saved.message ?? 'Gagal menyimpan sesi akun.',
+          };
+        }
 
         _schedulePostLoginBackgroundInit(user, token);
 
@@ -370,7 +444,10 @@ class AuthService {
   static Future<Map<String, dynamic>> verifyMfaLogin({
     required String mfaToken,
     required String code,
+    bool isAddAccount = false,
   }) async {
+    await MultiAccountService.instance.initialize();
+
     final result = await ApiService.post('auth/mfa/verify', {
       'mfa_token': mfaToken,
       'code': code.trim(),
@@ -385,15 +462,26 @@ class AuthService {
         return {'success': false, 'message': 'Verifikasi 2FA gagal.'};
       }
 
-      authSignedOutNotifier.value = false;
-      await saveTokens(access: accessToken, refresh: refreshToken);
-
       Map<String, dynamic>? userDataToSave;
       if (data['user'] is Map<String, dynamic>) {
         userDataToSave = Map<String, dynamic>.from(data['user'] as Map);
       }
 
+      if (userDataToSave != null) {
+        final candidateId = userDataToSave['id']?.toString() ?? '';
+        if (isAddAccount &&
+            MultiAccountService.instance.isFull &&
+            !MultiAccountService.instance.containsUser(candidateId)) {
+          return {
+            'success': false,
+            'message':
+                'Maksimal ${MultiAccountService.maxAccounts} akun dapat login bersamaan. Keluar dari salah satu akun terlebih dahulu.',
+          };
+        }
+      }
+
       if (userDataToSave == null) {
+        await saveTokens(access: accessToken, refresh: refreshToken?.toString());
         final profileResult = await ApiService.get('profile/identity');
         if (profileResult['status'] == true && profileResult['data'] != null) {
           final pData = profileResult['data'] is Map<String, dynamic>
@@ -407,8 +495,21 @@ class AuthService {
 
       if (userDataToSave != null) {
         userDataToSave['two_factor_enabled'] = true;
-        await saveUserData(userDataToSave);
         final user = UserModel.fromJson(userDataToSave);
+        final saved = await MultiAccountService.instance.saveAuthenticatedAccount(
+          user: user,
+          rawUserData: userDataToSave,
+          accessToken: accessToken,
+          refreshToken: refreshToken?.toString(),
+          activate: true,
+        );
+
+        if (!saved.success) {
+          return {
+            'success': false,
+            'message': saved.message ?? 'Gagal menyimpan sesi akun.',
+          };
+        }
 
         _schedulePostLoginBackgroundInit(user, accessToken);
 

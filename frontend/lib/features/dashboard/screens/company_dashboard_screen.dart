@@ -555,23 +555,6 @@ class _CompanyDashboardScreenState extends State<CompanyDashboardScreen> {
             btnKey: _themeBtnKey,
             accentColor: _brandBlue,
           ),
-          SizedBox(width: isCompact ? 4 : 8),
-          AppBarProfileBadge(
-            user: widget.user,
-            isDark: isDark,
-            accentColor: _brandBlue,
-            customSubRole: _isInstitution ? 'Institusi / Lembaga' : 'Corporate / Perusahaan',
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => ProfileScreen(
-                  user: widget.user,
-                  onUserUpdated: widget.onUserUpdated,
-                  onLogout: () {},
-                ),
-              ),
-            ),
-          ),
         ],
       ),
     );

@@ -254,23 +254,6 @@ class _WoDashboardScreenState extends State<WoDashboardScreen> {
             btnKey: _themeBtnKey,
             accentColor: _woPink,
           ),
-          const SizedBox(width: 8),
-          AppBarProfileBadge(
-            user: widget.user,
-            isDark: isDark,
-            accentColor: _woPink,
-            customSubRole: 'Wedding Organizer',
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => ProfileScreen(
-                  user: widget.user,
-                  onUserUpdated: widget.onUserUpdated,
-                  onLogout: () {},
-                ),
-              ),
-            ),
-          ),
         ],
       ),
     );

@@ -12,6 +12,7 @@ class SecureStorageService {
   static const String _keyRefreshToken = 'refresh_token';
   static const String _keySessionToken = 'session_token';
   static const String _keyRefreshCookie = 'refresh_cookie';
+  static const String _keyMultiAccountTokens = 'multi_account_tokens_v1';
 
   Future<void> saveToken(String token) async {
     await _storage.write(key: _keyAccessToken, value: token);
@@ -54,6 +55,18 @@ class SecureStorageService {
     await _storage.delete(key: _keyRefreshToken);
     await _storage.delete(key: _keySessionToken);
     await _storage.delete(key: _keyRefreshCookie);
+  }
+
+  Future<void> saveMultiAccountTokens(String encodedJson) async {
+    await _storage.write(key: _keyMultiAccountTokens, value: encodedJson);
+  }
+
+  Future<String?> getMultiAccountTokens() async {
+    return await _storage.read(key: _keyMultiAccountTokens);
+  }
+
+  Future<void> clearMultiAccountTokens() async {
+    await _storage.delete(key: _keyMultiAccountTokens);
   }
 
   Future<void> clearAll() async {

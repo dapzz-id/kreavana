@@ -20,7 +20,9 @@ class GoogleAuthService {
       kIsWeb || (!kIsWeb && (Platform.isAndroid || Platform.isIOS));
 
   /// Sign In dengan Google — otomatis pilih strategi berdasarkan platform.
-  static Future<Map<String, dynamic>> signInWithGoogle() async {
+  static Future<Map<String, dynamic>> signInWithGoogle({
+    bool isAddAccount = false,
+  }) async {
     if (!isSupported) {
       return {
         'success': false,
@@ -29,20 +31,25 @@ class GoogleAuthService {
     }
 
     if (kIsWeb) {
-      return _signInWithGoogleWeb();
+      return _signInWithGoogleWeb(isAddAccount: isAddAccount);
     } else {
-      return _signInWithGoogleMobile();
+      return _signInWithGoogleMobile(isAddAccount: isAddAccount);
     }
   }
 
   // ---------------------------------------------------------------------------
   // Web: Firebase Auth signInWithPopup (modern OAuth, bukan GAPI iframe lama)
   // ---------------------------------------------------------------------------
-  static Future<Map<String, dynamic>> _signInWithGoogleWeb() async {
+  static Future<Map<String, dynamic>> _signInWithGoogleWeb({
+    bool isAddAccount = false,
+  }) async {
     try {
       final provider = GoogleAuthProvider();
       provider.addScope('email');
       provider.addScope('profile');
+      if (isAddAccount) {
+        provider.setCustomParameters({'prompt': 'select_account'});
+      }
 
       // signInWithPopup membuka jendela popup login Google
       final userCredential = await FirebaseAuth.instance.signInWithPopup(
@@ -74,6 +81,7 @@ class GoogleAuthService {
             firebaseUser.displayName ??
             (firebaseUser.email ?? '').split('@').first,
         photoUrl: firebaseUser.photoURL,
+        isAddAccount: isAddAccount,
       );
 
       // Sign out dari Firebase (sesi dikelola oleh backend Laravel, bukan Firebase)
@@ -97,8 +105,15 @@ class GoogleAuthService {
   // ---------------------------------------------------------------------------
   // Mobile (Android / iOS): google_sign_in package (sudah terbukti bekerja)
   // ---------------------------------------------------------------------------
-  static Future<Map<String, dynamic>> _signInWithGoogleMobile() async {
+  static Future<Map<String, dynamic>> _signInWithGoogleMobile({
+    bool isAddAccount = false,
+  }) async {
     try {
+      if (isAddAccount) {
+        try {
+          await _googleSignIn.signOut();
+        } catch (_) {}
+      }
       final GoogleSignInAccount? googleUser = await _googleSignIn.signIn();
 
       if (googleUser == null) {
@@ -125,6 +140,7 @@ class GoogleAuthService {
         email: googleUser.email,
         name: googleUser.displayName ?? googleUser.email.split('@').first,
         photoUrl: googleUser.photoUrl,
+        isAddAccount: isAddAccount,
       );
 
       return result;

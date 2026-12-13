@@ -5,7 +5,6 @@ import '../app/theme.dart';
 import '../app/subrole_theme_engine.dart';
 import '../models/user_model.dart';
 import '../features/auth/services/auth_service.dart';
-import '../services/api_service.dart';
 import '../screens/main_navigation.dart';
 import '../screens/creator_service_screen.dart';
 import '../features/dashboard/screens/community_dashboard_screen.dart';
@@ -19,6 +18,7 @@ import 'app_sweet_alert.dart';
 import '../services/system_settings_service.dart';
 import '../services/sidebar_scroll_manager.dart';
 import 'sidebar_hover_tile.dart';
+import 'sidebar_profile_menu.dart';
 import '../services/badge_service.dart';
 import 'custom_bottom_nav_bar.dart';
 import 'role_navigation_helper.dart';
@@ -712,8 +712,13 @@ class _DesktopSidebarLayoutState extends State<DesktopSidebarLayout> {
   }
 
   void _onLogout() async {
-    await AuthService.logout();
-    if (mounted) {
+    final res = await AuthService.logout();
+    if (!mounted) return;
+    if (res.switchedToAnotherAccount && res.activeUser != null) {
+      context.go(
+        res.activeUser!.isAdmin ? AppRoutes.adminDashboard : AppRoutes.beranda,
+      );
+    } else {
       context.go(AppRoutes.login);
     }
   }
@@ -1130,122 +1135,10 @@ class _DesktopSidebarLayoutState extends State<DesktopSidebarLayout> {
       );
     }
 
-    return Container(
-      padding: EdgeInsets.all(collapsed ? 10 : 16),
-      child: collapsed
-          ? Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Tooltip(
-                  message:
-                      '${widget.user.name} (@${widget.user.username})',
-                  child: CircleAvatar(
-                    radius: 16,
-                    backgroundColor: isDark
-                        ? const Color(0xFF2D2A3E)
-                        : Colors.grey.shade200,
-                    backgroundImage:
-                        widget.user.avatarUrl != null &&
-                                widget.user.avatarUrl!.isNotEmpty
-                            ? NetworkImage(
-                                ApiService.resolveAssetUrl(
-                                  widget.user.avatarUrl!,
-                                ),
-                              )
-                            : const AssetImage('assets/brandlogo.png')
-                                as ImageProvider,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Tooltip(
-                  message: 'Keluar',
-                  child: InkWell(
-                    onTap: _showLogoutDialog,
-                    borderRadius: BorderRadius.circular(8),
-                    child: const Padding(
-                      padding: EdgeInsets.all(4),
-                      child: Icon(
-                        Icons.logout_rounded,
-                        color: Colors.redAccent,
-                        size: 18,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            )
-          : Row(
-              children: [
-                Expanded(
-                  child: InkWell(
-                    onTap: () => _pushLink((_isSchool || _isGovernment) ? 'profil_instansi' : 'profil'),
-                    borderRadius: BorderRadius.circular(10),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 2),
-                      child: Row(
-                        children: [
-                          CircleAvatar(
-                            radius: 18,
-                            backgroundColor: isDark
-                                ? const Color(0xFF2D2A3E)
-                                : Colors.grey.shade200,
-                            backgroundImage:
-                                widget.user.avatarUrl != null &&
-                                        widget.user.avatarUrl!.isNotEmpty
-                                    ? NetworkImage(
-                                        ApiService.resolveAssetUrl(
-                                          widget.user.avatarUrl!,
-                                        ),
-                                      )
-                                    : const AssetImage('assets/brandlogo.png')
-                                          as ImageProvider,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  widget.user.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 13,
-                                  ),
-                                ),
-                                Text(
-                                  '@${widget.user.username}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: isDark
-                                        ? Colors.grey.shade400
-                                        : Colors.grey.shade600,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(
-                    Icons.logout_rounded,
-                    color: Colors.redAccent,
-                    size: 20,
-                  ),
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
-                  onPressed: _showLogoutDialog,
-                ),
-              ],
-            ),
+    return SidebarProfileMenu(
+      user: currentUserNotifier.value ?? widget.user,
+      isDark: isDark,
+      isCollapsed: collapsed,
     );
   }
 

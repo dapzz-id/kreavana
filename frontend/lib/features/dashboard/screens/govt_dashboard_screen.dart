@@ -19,9 +19,6 @@ import '../../../screens/direct_message_screen.dart';
 import '../../../screens/realisasi_anggaran_screen.dart';
 import '../../../screens/pengumuman_publik_screen.dart';
 import '../../../screens/institution_workspace_screen.dart';
-import '../../../screens/profile_screen.dart';
-import '../../auth/services/auth_service.dart';
-import '../../auth/screens/login_screen.dart';
 import '../../../widgets/app_bar_badge.dart';
 import '../../../widgets/waving_hand_emoji.dart';
 import '../../../widgets/official_document_viewer_dialog.dart';
@@ -643,38 +640,9 @@ class _GovtDashboardScreenState extends State<GovtDashboardScreen> {
             btnKey: _themeBtnKey,
             accentColor: _govBlue,
           ),
-          const SizedBox(width: 8),
-          AppBarProfileBadge(
-            user: widget.user,
-            isDark: isDark,
-            accentColor: _govBlue,
-            customSubRole: 'Pejabat Pembuat Komitmen (PPK)',
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => ProfileScreen(
-                    user: widget.user,
-                    onUserUpdated: widget.onUserUpdated,
-                    onLogout: _handleLogout,
-                  ),
-                ),
-              );
-            },
-          ),
         ],
       ),
     );
-  }
-
-  void _handleLogout() async {
-    await AuthService.logout();
-    if (mounted) {
-      Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(builder: (_) => const LoginScreen()),
-        (route) => false,
-      );
-    }
   }
 
   // ── Hero Banner ────────────────────────────────────────────────────────────

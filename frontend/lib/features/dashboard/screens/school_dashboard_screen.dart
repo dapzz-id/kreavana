@@ -5,7 +5,6 @@ import '../../../services/api_service.dart';
 import '../../../services/job_contract_service.dart';
 import '../../../models/job_contract.dart';
 import '../../../models/user_model.dart';
-import '../../../screens/profile_screen.dart';
 import '../../../screens/direct_message_screen.dart';
 import '../../../screens/proyek_saya_screen.dart';
 import '../../../screens/agenda_screen.dart';
@@ -13,8 +12,6 @@ import '../../../screens/marketplace_karya_screen.dart';
 import '../../../screens/buat_kebutuhan_screen.dart';
 import '../../../services/opportunity_service.dart';
 import '../../../models/opportunity_model.dart';
-import '../../auth/services/auth_service.dart';
-import '../../auth/screens/login_screen.dart';
 import '../../../widgets/app_bar_badge.dart';
 import '../../../widgets/app_sweet_alert.dart';
 import '../../../widgets/program_magang_card.dart';
@@ -368,25 +365,6 @@ class _SchoolDashboardScreenState extends State<SchoolDashboardScreen>
             isDark: isDark,
             btnKey: _themeBtnKey,
             accentColor: _schoolColor,
-          ),
-          SizedBox(width: isCompact ? 4 : 8),
-          AppBarProfileBadge(
-            user: widget.user,
-            isDark: isDark,
-            accentColor: _schoolColor,
-            customSubRole: 'Role Sekolah / Kampus',
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => ProfileScreen(
-                    user: widget.user,
-                    onUserUpdated: widget.onUserUpdated,
-                    onLogout: _handleLogout,
-                  ),
-                ),
-              );
-            },
           ),
         ],
       ),
@@ -3582,17 +3560,5 @@ class _SchoolDashboardScreenState extends State<SchoolDashboardScreen>
       attributes: attributes,
       rawDocument: doc,
     );
-  }
-
-
-
-  void _handleLogout() async {
-    await AuthService.logout();
-    if (mounted) {
-      Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(builder: (_) => const LoginScreen()),
-        (route) => false,
-      );
-    }
   }
 }

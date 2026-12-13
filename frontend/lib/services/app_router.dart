@@ -45,6 +45,7 @@ import '../services/opportunity_service.dart';
 import '../models/opportunity_model.dart';
 import '../models/marketplace_item.dart';
 import 'user_store.dart';
+import 'multi_account_service.dart';
 import 'system_settings_service.dart';
 import 'auth_session_state.dart';
 // navigatorKey didefinisikan di main.dart dan di-share ke GoRouter
@@ -57,6 +58,7 @@ import 'navigator_key.dart';
 class AppRoutes {
   static const landing = '/';
   static const login = '/login';
+  static const addAccount = '/login?addAccount=true';
   static const register = '/register';
   static const beranda = '/beranda';
   static const explore = '/explore';
@@ -300,13 +302,24 @@ final GoRouter appRouter = GoRouter(
     }
 
     // Sudah login & membuka halaman login/register/mfa → arahkan ke beranda
+    // KECUALI sedang dalam mode Tambah Akun (multi-account) dan slot < 2.
+    final isAddAccountFlow =
+        (currentPath == AppRoutes.login &&
+            state.uri.queryParameters['addAccount'] == 'true') ||
+        (currentPath == AppRoutes.verifyMfa &&
+            state.extra is Map &&
+            (state.extra as Map)['isAddAccount'] == true);
+
     if (user != null &&
         !isSignedOut &&
         !user.isGuest &&
         (currentPath == AppRoutes.login ||
             currentPath == AppRoutes.register ||
             currentPath == AppRoutes.verifyMfa)) {
-      return AppRoutes.beranda;
+      if (isAddAccountFlow && MultiAccountService.instance.canAddAccount) {
+        return null;
+      }
+      return user.isAdmin ? AppRoutes.adminDashboard : AppRoutes.beranda;
     }
 
     // Legacy URL aliases / redirect
@@ -466,7 +479,9 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: AppRoutes.login,
       name: 'login',
-      builder: (context, state) => const LoginScreen(),
+      builder: (context, state) => LoginScreen(
+        isAddAccount: state.uri.queryParameters['addAccount'] == 'true',
+      ),
     ),
     GoRoute(
       path: AppRoutes.verifyMfa,
@@ -487,6 +502,7 @@ final GoRouter appRouter = GoRouter(
           maskedEmail: extra['maskedEmail']?.toString() ?? '',
           expiresInSeconds:
               int.tryParse('${extra['expiresIn'] ?? 300}') ?? 300,
+          isAddAccount: extra['isAddAccount'] == true,
         );
       },
     ),
@@ -618,8 +634,16 @@ final GoRouter appRouter = GoRouter(
           user: user,
           onUserUpdated: (u) => currentUserNotifier.value = u,
           onLogout: () async {
-            await AuthService.logout();
-            appRouter.go(AppRoutes.login);
+            final res = await AuthService.logout();
+            if (res.switchedToAnotherAccount && res.activeUser != null) {
+              appRouter.go(
+                res.activeUser!.isAdmin
+                    ? AppRoutes.adminDashboard
+                    : AppRoutes.beranda,
+              );
+            } else {
+              appRouter.go(AppRoutes.login);
+            }
           },
           showSidebar: true,
           isAccountProfileOnly: true,
@@ -635,8 +659,16 @@ final GoRouter appRouter = GoRouter(
           user: user,
           onUserUpdated: (u) => currentUserNotifier.value = u,
           onLogout: () async {
-            await AuthService.logout();
-            appRouter.go(AppRoutes.login);
+            final res = await AuthService.logout();
+            if (res.switchedToAnotherAccount && res.activeUser != null) {
+              appRouter.go(
+                res.activeUser!.isAdmin
+                    ? AppRoutes.adminDashboard
+                    : AppRoutes.beranda,
+              );
+            } else {
+              appRouter.go(AppRoutes.login);
+            }
           },
           showSidebar: true,
           isInstitutionProfileOnly: true,

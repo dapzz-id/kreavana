@@ -34,6 +34,16 @@ class BadgeService extends ChangeNotifier {
     _polling = false;
   }
 
+  void resetCounts() {
+    stopPolling();
+    _isFetching = false;
+    if (_unreadNotifications != 0 || _unreadMessages != 0) {
+      _unreadNotifications = 0;
+      _unreadMessages = 0;
+      notifyListeners();
+    }
+  }
+
   Future<void> fetchCounts() async {
     if (_isFetching) return;
     _isFetching = true;

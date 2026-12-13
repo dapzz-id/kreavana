@@ -9,6 +9,7 @@ import '../services/auth_service.dart';
 import '../../../services/call_service.dart';
 import '../../../services/push_notification_service.dart';
 import '../../../services/user_store.dart';
+import '../../../services/multi_account_service.dart';
 import '../../../services/app_router.dart';
 import '../../../widgets/social_button.dart';
 import '../../../widgets/app_sweet_alert.dart';
@@ -18,7 +19,9 @@ import '../../../utils/app_errors.dart';
 import 'package:go_router/go_router.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+  final bool isAddAccount;
+
+  const LoginScreen({super.key, this.isAddAccount = false});
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -86,12 +89,17 @@ class _LoginScreenState extends State<LoginScreen>
         usernameOrEmail: _usernameOrEmailController.text.trim(),
         password: _passwordController.text.trim(),
         turnstileToken: _turnstileController.token,
+        isAddAccount: widget.isAddAccount,
       );
 
       if (mounted) {
         if (result['success'] == true) {
-          currentUserNotifier.value = result['user'];
-          if (mounted) context.go(AppRoutes.beranda);
+          final loggedUser = result['user'];
+          currentUserNotifier.value = loggedUser;
+          if (mounted) {
+            final isAdmin = loggedUser?.isAdmin == true;
+            context.go(isAdmin ? AppRoutes.adminDashboard : AppRoutes.beranda);
+          }
           Future.microtask(() {
             try {
               CallService().initPusher();
@@ -109,6 +117,7 @@ class _LoginScreenState extends State<LoginScreen>
                 'maskedEmail': result['masked_email']?.toString() ?? '',
                 'expiresIn':
                     int.tryParse('${result['expires_in'] ?? 300}') ?? 300,
+                'isAddAccount': widget.isAddAccount,
               },
             );
           }
@@ -144,7 +153,9 @@ class _LoginScreenState extends State<LoginScreen>
       _isGoogleLoading = true;
     });
 
-    final result = await GoogleAuthService.signInWithGoogle();
+    final result = await GoogleAuthService.signInWithGoogle(
+      isAddAccount: widget.isAddAccount,
+    );
 
     if (mounted) {
       setState(() => _isGoogleLoading = false);
@@ -172,6 +183,7 @@ class _LoginScreenState extends State<LoginScreen>
               'maskedEmail': result['masked_email']?.toString() ?? '',
               'expiresIn':
                   int.tryParse('${result['expires_in'] ?? 300}') ?? 300,
+              'isAddAccount': widget.isAddAccount,
             },
           );
         }
@@ -187,7 +199,10 @@ class _LoginScreenState extends State<LoginScreen>
 
   void _completeGoogleSignIn(dynamic user) {
     currentUserNotifier.value = user;
-    if (mounted) context.go(AppRoutes.beranda);
+    if (mounted) {
+      final isAdmin = user?.isAdmin == true;
+      context.go(isAdmin ? AppRoutes.adminDashboard : AppRoutes.beranda);
+    }
     Future.microtask(() {
       try {
         CallService().initPusher();
@@ -619,9 +634,74 @@ class _LoginScreenState extends State<LoginScreen>
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (widget.isAddAccount) ...[
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              margin: const EdgeInsets.only(bottom: 16),
+              decoration: BoxDecoration(
+                color: const Color(0xFF4F46E5).withValues(alpha: isDark ? 0.16 : 0.08),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: const Color(0xFF4F46E5).withValues(alpha: 0.28),
+                ),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.person_add_alt_1_rounded,
+                    size: 18,
+                    color: Color(0xFF4F46E5),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Tambah Akun (${MultiAccountService.instance.accountCount}/${MultiAccountService.maxAccounts})',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: titleColor,
+                          ),
+                        ),
+                        Text(
+                          'Sesi akun sebelumnya tetap tersimpan dan bisa diganti kapan saja.',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: subtitleColor,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () {
+                      final active = currentUserNotifier.value;
+                      context.go(
+                        active?.isAdmin == true
+                            ? AppRoutes.adminDashboard
+                            : AppRoutes.beranda,
+                      );
+                    },
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: const Text(
+                      'Batal',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+
           // Title & Subtitle
           Text(
-            'Selamat datang!',
+            widget.isAddAccount ? 'Masuk ke Akun Lain' : 'Selamat datang!',
             style: TextStyle(
               fontSize: 22,
               fontWeight: FontWeight.w800,
@@ -631,7 +711,9 @@ class _LoginScreenState extends State<LoginScreen>
           ),
           const SizedBox(height: 4),
           Text(
-            'Masuk ke akun Kreavana Anda untuk mengelola proyek & kolaborasi',
+            widget.isAddAccount
+                ? 'Tambahkan akun kedua untuk berpindah cepat tanpa keluar dari akun utama'
+                : 'Masuk ke akun Kreavana Anda untuk mengelola proyek & kolaborasi',
             style: TextStyle(
               fontSize: 12.5,
               color: subtitleColor,
