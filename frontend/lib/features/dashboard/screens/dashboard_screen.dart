@@ -110,6 +110,7 @@ class _DashboardScreenState extends State<DashboardScreen>
   late String _currentRole;
   Map<String, dynamic> _overviewSummary = {};
   Map<String, dynamic> _photographerWorkspace = {};
+  Map<String, dynamic> _eoWorkspace = {};
   List<OpportunityModel> _photographerOpportunities = [];
   List<Map<String, dynamic>> _vendorRecommendations = [];
   List<Map<String, dynamic>> _recommendedOpportunities = [];
@@ -259,6 +260,11 @@ class _DashboardScreenState extends State<DashboardScreen>
           if (data is Map && data['photographer_workspace'] is Map) {
             _photographerWorkspace = Map<String, dynamic>.from(
               data['photographer_workspace'] as Map,
+            );
+          }
+          if (data is Map && data['eo_workspace'] is Map) {
+            _eoWorkspace = Map<String, dynamic>.from(
+              data['eo_workspace'] as Map,
             );
           }
           final rawInstStats = data['institution_stats'];
@@ -451,21 +457,42 @@ class _DashboardScreenState extends State<DashboardScreen>
 
     // 1. EVENT ORGANIZER (EO) — Strict DB-backed metrics & Minimalist SaaS palette
     if (sub == 'event_organizer' || sub == 'eo') {
-      final totalEventVal = _overviewSummary['total_events']?.toString() ??
+      final eoSummary = (_eoWorkspace['summary'] is Map)
+          ? Map<String, dynamic>.from(_eoWorkspace['summary'] as Map)
+          : <String, dynamic>{};
+      final totalEventVal = eoSummary['total_events']?.toString() ??
+          _overviewSummary['total_events']?.toString() ??
           '${_projectNeeds.length + totalContracts}';
-      final eventBerjalanVal =
-          _overviewSummary['active_events']?.toString() ?? '$inProgressCount';
-      final vendorMitraVal =
-          _overviewSummary['vendor_partners_count']?.toString() ?? '0';
-      final anggaranVal = _overviewSummary['managed_budget']?.toString() ??
+      final eventBerjalanVal = eoSummary['active_events']?.toString() ??
+          _overviewSummary['active_events']?.toString() ??
+          '$inProgressCount';
+      final vendorMitraVal = eoSummary['vendor_partners_count']?.toString() ??
+          _overviewSummary['vendor_partners_count']?.toString() ??
+          '0';
+      final anggaranVal = eoSummary['managed_budget']?.toString() ??
+          _overviewSummary['managed_budget']?.toString() ??
           _overviewSummary['estimated_expenses']?.toString() ??
           'Rp 0';
+      final nextCountdownDays = eoSummary['next_event_countdown_days'];
+      final nextCountdownTrend = nextCountdownDays is num
+          ? (nextCountdownDays == 0
+              ? 'Event terdekat: Hari Ini'
+              : 'Event terdekat: H-${nextCountdownDays.toInt()}')
+          : 'Persiapan & on-going';
+      final pendingProposalsCount =
+          (eoSummary['pending_proposals_count'] as num?)?.toInt() ??
+              _incomingProposals.length;
+      final vendorTrend = pendingProposalsCount > 0
+          ? '$pendingProposalsCount proposal vendor menunggu'
+          : '$vendorMitraVal mitra terhubung';
+      final escrowHeldFormatted =
+          (eoSummary['escrow_held_formatted'] ?? 'Rp 0').toString();
 
       return _RoleDashboardConfig(
         badge: 'MODE EVENT ORGANIZER',
         greeting: 'Halo, $name!',
         subtitle:
-            'Pantau progres acara, koordinasikan vendor, dan kelola anggaran event Anda dalam satu dashboard.',
+            'Pantau countdown event, kesiapan kru/vendor, dan alokasi escrow acara Anda dalam satu Command Center.',
         primaryButtonLabel: 'Buat Event Baru',
         primaryButtonIcon: Icons.add_rounded,
         secondaryButtonLabel: 'Cari Vendor Mitra',
@@ -482,7 +509,7 @@ class _DashboardScreenState extends State<DashboardScreen>
             'trend': '$totalEventVal proyek terdaftar',
             'breakdown':
                 'Total penyelenggaraan acara dan event aktif terdaftar di akun Anda.',
-            'action': 'Jadwal Event',
+            'action': 'Jadwal & Rundown',
           },
           {
             'label': 'Event Berjalan',
@@ -490,7 +517,7 @@ class _DashboardScreenState extends State<DashboardScreen>
             'icon': Icons.play_circle_outline_rounded,
             'color': EoDesignTokens.primaryBlue,
             'statusColor': EoDesignTokens.statusSuccess,
-            'trend': 'Persiapan & on-going',
+            'trend': nextCountdownTrend,
             'breakdown':
                 'Event yang saat ini dalam tahap gladi resik, koordinasi teknis, atau eksekusi.',
             'action': 'Timeline EO',
@@ -500,7 +527,7 @@ class _DashboardScreenState extends State<DashboardScreen>
             'value': vendorMitraVal,
             'icon': Icons.handshake_outlined,
             'color': EoDesignTokens.primaryBlue,
-            'trend': '$vendorMitraVal mitra terhubung',
+            'trend': vendorTrend,
             'breakdown':
                 'Mitra vendor profesional (dokumentasi, F&B, sound, stage, talent/MC) yang terhubung.',
             'action': 'Vendor Partner',
@@ -510,25 +537,21 @@ class _DashboardScreenState extends State<DashboardScreen>
             'value': anggaranVal,
             'icon': Icons.account_balance_wallet_outlined,
             'color': EoDesignTokens.primaryBlue,
-            'trend': 'Realisasi anggaran aktif',
+            'trend': 'Escrow tertahan: $escrowHeldFormatted',
             'breakdown':
-                'Total alokasi biaya dan anggaran produksi event yang sedang berjalan.',
+                'Total alokasi biaya dan anggaran produksi event yang sedang berjalan beserta dana escrow.',
             'action': 'Grafik Performa',
           },
         ],
         quickActions: [
           {'icon': Icons.inventory_2_outlined, 'label': 'Paket Event'},
-          {'icon': Icons.calendar_month_outlined, 'label': 'Jadwal Event'},
+          {'icon': Icons.calendar_month_outlined, 'label': 'Jadwal & Rundown'},
           {'icon': Icons.handshake_outlined, 'label': 'Vendor Partner'},
           {'icon': Icons.timeline_outlined, 'label': 'Timeline EO'},
           {'icon': Icons.payments_outlined, 'label': 'Tarik Saldo'},
           {'icon': Icons.insights_rounded, 'label': 'Grafik Performa'},
         ],
-        aiTips: [
-          'Siapkan rundown teknis dan checklist perlengkapan H-7.',
-          'Gunakan pembayaran milestone escrow untuk mengurangi risiko.',
-          'Sinkronisasi jadwal dengan vendor secara real-time.',
-        ],
+        aiTips: const [],
       );
     }
 
@@ -2026,6 +2049,7 @@ class _DashboardScreenState extends State<DashboardScreen>
       case 'Paket Event':
         _openCreatorService('eo_paket');
         break;
+      case 'Jadwal & Rundown':
       case 'Jadwal Event':
         if (sub == 'event_organizer' || sub == 'eo') {
           _openCreatorService('eo_jadwal');
@@ -8739,6 +8763,26 @@ class _DashboardScreenState extends State<DashboardScreen>
       final sidebarWidth = screenWidth > 1400
           ? 320.0
           : (screenWidth > 1200 ? 300.0 : 284.0);
+      final eoSummary = (_eoWorkspace['summary'] is Map)
+          ? Map<String, dynamic>.from(_eoWorkspace['summary'] as Map)
+          : <String, dynamic>{};
+      final eoCommandList = ((_eoWorkspace['event_command_list'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+      final eoPendingProposals =
+          ((_eoWorkspace['pending_proposals'] as List?) ?? const [])
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList();
+      final eoRunningContracts =
+          ((_eoWorkspace['running_contracts'] as List?) ?? const [])
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList();
+      final eoAgencyProfile = (_eoWorkspace['agency_profile'] is Map)
+          ? Map<String, dynamic>.from(_eoWorkspace['agency_profile'] as Map)
+          : <String, dynamic>{};
 
       final mainColumn = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -8771,11 +8815,16 @@ class _DashboardScreenState extends State<DashboardScreen>
           ),
           const SizedBox(height: 20),
           RepaintBoundary(
-            child: EoEventsAndContractsSection(
+            child: EoCommandCenterSection(
               isDark: isDark,
-              projectNeeds: _projectNeeds,
-              incomingProposals: _incomingProposals,
-              runningContracts: _runningContracts,
+              eventCommandList: eoCommandList,
+              pendingProposals: eoPendingProposals.isNotEmpty
+                  ? eoPendingProposals
+                  : _incomingProposals,
+              runningContracts: eoRunningContracts.isNotEmpty
+                  ? eoRunningContracts
+                  : _runningContracts,
+              fallbackProjectNeeds: _projectNeeds,
               userContracts: _contracts,
               onTapNeed: _handleNeedItemClick,
               onTapProposal: _showProposalDetailModal,
@@ -8791,11 +8840,14 @@ class _DashboardScreenState extends State<DashboardScreen>
         child: EoRightSidebarPanel(
           user: widget.user,
           isDark: isDark,
+          summary: eoSummary,
+          agencyProfile: eoAgencyProfile,
           onCompleteProfile: () => ProfileCompleteness.showChecklistModal(
             context,
             widget.user,
           ),
           onViewProfile: () => _navigateTo('Lihat Profil'),
+          onAgencyProfileUpdated: _loadDashboardData,
           onTapQuickAction: _navigateTo,
         ),
       );

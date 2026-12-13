@@ -92,6 +92,12 @@ class CreatorServiceController extends Controller
             'package_specs.includes_raw' => 'nullable|boolean',
             'package_specs.includes_print_album' => 'nullable|boolean',
             'package_specs.transport_note' => 'nullable|string|max:200',
+            'package_specs.guest_capacity' => 'nullable|integer|min:10|max:100000',
+            'package_specs.crew_count' => 'nullable|integer|min:1|max:500',
+            'package_specs.event_duration_hours' => 'nullable|integer|min:1|max:336',
+            'package_specs.includes_venue' => 'nullable|boolean',
+            'package_specs.includes_sound_lighting' => 'nullable|boolean',
+            'package_specs.includes_mc_talent' => 'nullable|boolean',
         ]);
 
         if ($request->hasFile('thumbnail')) {
@@ -224,6 +230,12 @@ class CreatorServiceController extends Controller
             'package_specs.includes_raw' => 'nullable|boolean',
             'package_specs.includes_print_album' => 'nullable|boolean',
             'package_specs.transport_note' => 'nullable|string|max:200',
+            'package_specs.guest_capacity' => 'nullable|integer|min:10|max:100000',
+            'package_specs.crew_count' => 'nullable|integer|min:1|max:500',
+            'package_specs.event_duration_hours' => 'nullable|integer|min:1|max:336',
+            'package_specs.includes_venue' => 'nullable|boolean',
+            'package_specs.includes_sound_lighting' => 'nullable|boolean',
+            'package_specs.includes_mc_talent' => 'nullable|boolean',
             ...($isCreatorPackage ? [] : ['status' => 'sometimes|required|in:active,inactive']),
         ]);
 
