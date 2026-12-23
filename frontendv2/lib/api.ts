@@ -17,6 +17,8 @@ export type Opportunity = {
   description?: string | null;
   type?: string | null;
   location?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
   budget_range?: string | null;
   poster_url?: string | null;
   banner_url?: string | null;

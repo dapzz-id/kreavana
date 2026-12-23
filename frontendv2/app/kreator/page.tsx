@@ -2,6 +2,7 @@ import { CreatorCard } from "@/components/cards";
 import { Pagination } from "@/components/pagination";
 import { apiGet, apiGetEnvelope, Creator } from "@/lib/api";
 import Link from "next/link";
+import { requireAccount } from "@/lib/auth-server";
 
 export const metadata = { title: "Temukan Kreator" };
 
@@ -9,6 +10,8 @@ export default async function Creators({ searchParams }: { searchParams: Promise
   const query = await searchParams;
   const page = Math.max(1, Number.parseInt(query.page || "1", 10) || 1);
   const category = (query.category || "").slice(0, 100);
+  const destination = `/kreator${category ? `?${new URLSearchParams({ category })}` : ""}`;
+  await requireAccount(destination);
   const [response, categories] = await Promise.all([
     apiGetEnvelope<Creator[]>("creators/recommendations", { page, per_page: 12, category }),
     apiGet<unknown>("creators/recommendations/categories")

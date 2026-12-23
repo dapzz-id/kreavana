@@ -1,0 +1,35 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import type { Account } from "@/lib/auth-server";
+import { canExploreOpportunities, roleLabel } from "@/lib/dashboard-role";
+
+function NavIcon({ name }: { name: "home" | "compass" | "people" | "work" }) {
+  const path = name === "home" ? <><path d="m3 10 9-7 9 7v10H3z" /><path d="M9 20v-7h6v7" /></>
+    : name === "compass" ? <><circle cx="12" cy="12" r="9" /><path d="m15.5 8.5-2 5-5 2 2-5z" /></>
+    : name === "people" ? <><circle cx="9" cy="8" r="3" /><path d="M3 20v-2a6 6 0 0 1 12 0v2M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5v1" /></>
+    : <><rect x="3" y="7" width="18" height="13" rx="2" /><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18" /></>;
+  return <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{path}</svg>;
+}
+
+export function DashboardSidebar({ account }: { account: Account }) {
+  const active = usePathname().startsWith("/dashboard/rekomendasi-peluang") ? "opportunities" : "overview";
+  const showOpportunities = canExploreOpportunities(account) && account.permissions?.includes("view_opportunities") !== false;
+  return <aside className="dash-sidebar">
+    <Link className="dash-brand" href="/dashboard"><Image src="/kreavana-logo.png" alt="" width={38} height={38} /><strong>Kreavana</strong></Link>
+    <div className="dash-sidebar-body">
+      <p className="dash-nav-caption">RUANG KERJA</p>
+      <nav className="dash-nav" aria-label="Navigasi dashboard">
+        <Link className={active === "overview" ? "active" : ""} href="/dashboard"><NavIcon name="home" /> Beranda</Link>
+        {showOpportunities && <Link className={active === "opportunities" ? "active" : ""} href="/dashboard/rekomendasi-peluang"><NavIcon name="compass" /> Rekomendasi peluang</Link>}
+        <Link href="/kreator"><NavIcon name="people" /> Temukan kreator</Link>
+        <Link href="/marketplace-karya"><NavIcon name="work" /> Marketplace karya</Link>
+      </nav>
+      <p className="dash-nav-caption dash-nav-caption-second">AKUN</p>
+      <div className="dash-profile"><span className="dash-avatar">{account.name?.slice(0, 1).toUpperCase()}</span><span><strong>{account.name}</strong><small>{roleLabel(account)}</small></span></div>
+    </div>
+    <Link className="dash-site-link" href="/">← Kembali ke situs</Link>
+  </aside>;
+}

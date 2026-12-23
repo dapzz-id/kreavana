@@ -4,6 +4,9 @@ import { SiteFooter } from "@/components/site-footer";
 import "./globals.css";
 import "./home.css";
 import "./catalog.css";
+import "./auth.css";
+import "./dashboard.css";
+import "leaflet/dist/leaflet.css";
 
 export const metadata: Metadata = {
   title: { default: "Kreavana — Ruang untuk karya yang berarti", template: "%s — Kreavana" },
