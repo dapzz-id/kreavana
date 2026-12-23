@@ -166,23 +166,27 @@ docker compose up -d
 
 ---
 
-### Langkah 3: Menjalankan Frontend (`frontend`)
+### Langkah 3: Menjalankan Website Next.js (`frontendv2`)
+
+```bash
+cd frontendv2
+
+# 1. Salin .env.example ke .env.local dan sesuaikan API_BASE_URL
+npm ci
+npm run dev
+```
+
+Website tersedia di `http://localhost:3000`. Halaman publik membaca data dari backend Laravel pada `API_BASE_URL`. Build produksi: `npm run build` lalu `npm run start`. Lihat [panduan frontendv2](frontendv2/README.md) untuk batas fitur web saat ini.
+
+### Frontend Flutter (`frontend`) — Mobile
 
 ```bash
 cd frontend
-
-# 1. Ambil dependensi Flutter
 flutter pub get
-
-# 2. Jalankan aplikasi (Flutter Web)
-flutter run -d chrome
-
-# Atau jalankan hasil build produksi lokal:
-flutter build web --release --no-wasm-dry-run
-npx serve -s frontend/build/web -l tcp://127.0.0.1:5001
+flutter run -d android
 ```
 
-#### Perintah Build Rilis Frontend:
+#### Perintah Build Rilis Mobile:
 * **APK Android Rilis**:
   ```bash
   flutter build apk --obfuscate --split-debug-info=./debug_info --release --android-skip-build-dependency-validation
@@ -190,10 +194,6 @@ npx serve -s frontend/build/web -l tcp://127.0.0.1:5001
 * **Android App Bundle (AAB)**:
   ```bash
   flutter build appbundle --obfuscate --split-debug-info=./debug_info --release --android-skip-build-dependency-validation
-  ```
-* **Flutter Web Staging / Dev**:
-  ```bash
-  flutter build web --dart-define=ENV=staging --no-wasm-dry-run
   ```
 
 ---
