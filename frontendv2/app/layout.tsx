@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import "./globals.css";
+import "./home.css";
 
 export const metadata: Metadata = {
   title: { default: "Kreavana — Ruang untuk karya yang berarti", template: "%s — Kreavana" },
   description: "Temukan kreator, peluang proyek, dan karya kreatif dari seluruh Indonesia di Kreavana.",
-  icons: { icon: "/kreavana-mark.svg" }
+  icons: { icon: "/kreavana-logo.png" }
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
