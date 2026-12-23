@@ -3,6 +3,7 @@ import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import "./globals.css";
 import "./home.css";
+import "./catalog.css";
 
 export const metadata: Metadata = {
   title: { default: "Kreavana — Ruang untuk karya yang berarti", template: "%s — Kreavana" },
