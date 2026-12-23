@@ -1,35 +1,78 @@
+import Image from "next/image";
 import Link from "next/link";
-import { CreatorCard, MarketplaceCard, OpportunityCard } from "@/components/cards";
-import { apiGet, asPage, Creator, MarketplaceItem, Opportunity, Page } from "@/lib/api";
+import { CreatorCard, MarketplaceCard } from "@/components/cards";
+import { apiGet, apiGetEnvelope, asPage, assetUrl, Creator, MarketplaceItem, Opportunity, Page } from "@/lib/api";
+import "./home.css";
+
+function dateParts(value: string) {
+  const date = new Date(`${value}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return null;
+  return {
+    day: new Intl.DateTimeFormat("id-ID", { day: "2-digit" }).format(date),
+    month: new Intl.DateTimeFormat("id-ID", { month: "short" }).format(date).toUpperCase(),
+  };
+}
+
+function OpportunityPreview({ item, index }: { item: Opportunity; index: number }) {
+  const image = assetUrl(item.banner_url || item.poster_url);
+  return <Link className="portal-card" href={`/peluang-proyek/${encodeURIComponent(String(item.id))}`}>
+    <div className={`portal-card-art portal-card-art-${index % 4}`}>
+      {image ? <Image unoptimized src={image} alt="" width={480} height={300} /> : <span className="portal-card-monogram" aria-hidden="true">{item.title.slice(0, 1).toUpperCase()}</span>}
+      <span className="portal-card-tag">{item.type === "location" ? "LOKASI" : "PROYEK"}</span>
+    </div>
+    <div className="portal-card-content"><h3>{item.title}</h3><p>{item.location || "Lokasi belum tersedia"}</p><small>{item.budget_range || "Lihat detail peluang"}</small></div>
+  </Link>;
+}
 
 export default async function Home() {
-  const [creatorsResponse, worksResponse, opportunities] = await Promise.all([
-    apiGet<Creator[]>("creators/recommendations", { per_page: 3, page: 1 }),
+  const [creatorResponse, worksResponse, opportunities, categories] = await Promise.all([
+    apiGetEnvelope<Creator[]>("creators/recommendations", { per_page: 3, page: 1 }),
     apiGet<Page<MarketplaceItem>>("marketplace", { per_page: 3, page: 1 }),
-    apiGet<Opportunity[]>("opportunities", { limit: 3 })
+    apiGet<Opportunity[]>("opportunities", { limit: 50 }),
+    apiGet<{ category: string; count: number }[]>("marketplace/categories"),
   ]);
-  const creators = creatorsResponse ?? [];
-  const works = asPage(worksResponse).data;
+  const creators = creatorResponse?.data ?? [];
+  const worksPage = asPage(worksResponse);
+  const projects = opportunities ?? [];
+  const agenda = projects
+    .filter((item) => item.event_start_date || item.event_date)
+    .map((item) => ({ item, date: item.event_start_date || item.event_date || "" }))
+    .filter(({ date }) => dateParts(date) !== null && new Date(`${date}T00:00:00`) >= new Date(new Date().toDateString()))
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(0, 3);
+
   return <>
-    <section className="hero"><div className="shell hero-grid">
-      <div className="hero-copy"><p className="eyebrow hero-kicker"><span className="line" /> PLATFORM EKOSISTEM KREATIF</p>
-        <h1>Ide besar lahir dari <em>pertemuan</em> yang tepat.</h1>
-        <p className="hero-description">Kreavana mempertemukan talenta kreatif, karya orisinal, dan peluang kolaborasi dalam satu ruang yang dirancang untuk bergerak maju.</p>
-        <div className="hero-actions"><Link className="button button-light" href="/kreator">Temukan kreator <span>↗</span></Link><Link className="text-link light-link" href="/peluang-proyek">Lihat peluang proyek <span>→</span></Link></div>
-        <div className="hero-footnote"><span>01 / 03</span><span>Karya bertemu kesempatan.</span></div>
+    <section className="portal-hero">
+      <div className="shell portal-hero-grid">
+        <div className="portal-hero-copy">
+          <p className="portal-overline"><span className="portal-overline-mark" /> EKOSISTEM PELUANG INDUSTRI KREATIF</p>
+          <h1>Temukan peluang terbaik, <span>bukan sekadar banyak peluang.</span></h1>
+          <p className="portal-hero-description">Satu ruang untuk menemukan kreator, proyek, dan karya yang sejalan dengan tujuan Anda. Mulai dari ide pertama hingga kolaborasi berikutnya.</p>
+          <div className="portal-hero-actions"><Link href="/peluang-proyek" className="portal-primary-action">Jelajahi peluang <span>↗</span></Link><Link href="/kreator" className="portal-secondary-action">Temukan kreator <span>→</span></Link></div>
+        </div>
+        <div className="portal-hero-image"><Image src="/hero-creators.png" alt="Tiga profesional kreatif Indonesia dengan latar pesisir, kota, dan studio" width={1536} height={1024} priority /><div className="portal-image-note"><span>RUANG KREATIF INDONESIA</span><strong>Lebih kreatif.<br/>Lebih berdampak.</strong></div></div>
       </div>
-      <div className="hero-visual"><div className="hero-art"><div className="hero-art-caption"><span>RUANG KREATIF INDONESIA</span><span>EST. 2025</span></div><div className="hero-art-figure" aria-hidden="true"><svg viewBox="0 0 500 550" fill="none"><path d="M53 472V78h170l204 394H53Z" fill="#E4D7BE"/><path d="M183 78h244v394H183V78Z" fill="#C5AA7E"/><path d="M226 78 53 472M427 78 253 472" stroke="#2E4F46" strokeWidth="3"/><path d="M111 472V175m71 297V78m71 394V78m72 394V78" stroke="#2E4F46" strokeWidth="2"/><circle cx="255" cy="276" r="88" fill="#365C50"/><path d="M211 276h88m-44-44v88" stroke="#E5DCC8" strokeWidth="2"/></svg></div><div className="hero-visual-label"><span>KREAVANA / 001</span><strong>Membuka kemungkinan<br/>baru bersama.</strong></div></div></div>
-    </div></section>
-    <section className="intro-strip"><div className="shell intro-inner"><span>SEBUAH EKOSISTEM, BANYAK KEMUNGKINAN</span><p>Temukan orang yang tepat. Bangun hal yang penting.</p><span className="asterisk">✳</span></div></section>
-    <section className="section shell"><div className="section-heading"><div><p className="eyebrow">01 / TALENTA</p><h2>Orang di balik<br/><em>karya hebat.</em></h2></div><div className="section-heading-aside"><p>Kenali talenta kreatif dengan sudut pandang, keahlian, dan pengalaman yang berbeda.</p><Link className="text-link" href="/kreator">Jelajahi semua kreator <span>↗</span></Link></div></div>
-      {creators.length ? <div className="card-grid">{creators.map((creator) => <CreatorCard key={creator.id} creator={creator} />)}</div> : <div className="empty-state">Belum ada kreator untuk ditampilkan saat ini.</div>}
+      <div className="shell portal-search-wrap"><form className="portal-search" action="/peluang-proyek"><span className="portal-search-icon" aria-hidden="true">⌕</span><label className="sr-only" htmlFor="portal-search-field">Cari peluang kreatif</label><input id="portal-search-field" name="search" placeholder="Cari lokasi, proyek, atau kata kunci peluang..." maxLength={100} /><button type="submit" aria-label="Cari peluang">Cari <span>↗</span></button></form>
+        <div className="portal-popular"><span>Kategori karya:</span>{categories?.slice(0, 7).map((category) => <Link key={category.category} href={`/marketplace-karya?${new URLSearchParams({ category: category.category }).toString()}`}>{category.category}</Link>)}{!categories?.length && <span className="portal-muted">Belum ada kategori tersedia</span>}</div>
+      </div>
     </section>
-    <section className="section section-cream"><div className="shell"><div className="section-heading"><div><p className="eyebrow">02 / PELUANG</p><h2>Langkah berikutnya<br/><em>dimulai di sini.</em></h2></div><div className="section-heading-aside"><p>Proyek dan kolaborasi yang membuka jalan bagi ide baru.</p><Link className="text-link" href="/peluang-proyek">Lihat semua peluang <span>↗</span></Link></div></div>
-      {opportunities?.length ? <div className="opportunity-grid">{opportunities.map((item) => <OpportunityCard key={item.id} opportunity={item} />)}</div> : <div className="empty-state">Belum ada peluang proyek yang tersedia.</div>}
-    </div></section>
-    <section className="section shell"><div className="section-heading"><div><p className="eyebrow">03 / KARYA</p><h2>Dibuat dengan niat.<br/><em>Layak ditemukan.</em></h2></div><div className="section-heading-aside"><p>Jelajahi karya orisinal yang lahir dari eksplorasi dan keahlian.</p><Link className="text-link" href="/marketplace-karya">Jelajahi marketplace <span>↗</span></Link></div></div>
-      {works.length ? <div className="card-grid">{works.map((item) => <MarketplaceCard key={item.id} item={item} />)}</div> : <div className="empty-state">Belum ada karya yang tersedia.</div>}
+
+    <section className="portal-discovery shell">
+      <div className="portal-main-panel"><div className="portal-panel-heading"><div><span className="portal-section-glyph" aria-hidden="true">✳</span><div><p className="eyebrow">PILIHAN TERBARU</p><h2>Peluang untuk Anda jelajahi</h2></div></div><Link href="/peluang-proyek">Lihat semua <span>↗</span></Link></div>
+        {projects.length ? <div className="portal-card-grid">{projects.slice(0, 4).map((item, index) => <OpportunityPreview key={item.id} item={item} index={index} />)}</div> : <div className="portal-empty">Belum ada peluang yang tersedia saat ini.</div>}
+      </div>
+      <aside className="portal-agenda"><div className="portal-panel-heading"><div><span className="portal-agenda-glyph" aria-hidden="true">▦</span><div><p className="eyebrow">JADWAL MENDATANG</p><h2>Agenda proyek</h2></div></div></div>
+        {agenda.length ? <div className="portal-agenda-list">{agenda.map(({ item, date }) => { const parsed = dateParts(date); return <Link href={`/peluang-proyek/${encodeURIComponent(String(item.id))}`} className="portal-agenda-item" key={item.id}><span className="portal-date"><strong>{parsed?.day}</strong><small>{parsed?.month}</small></span><span className="portal-agenda-copy"><strong>{item.title}</strong><small>{item.location || "Lokasi belum tersedia"}</small></span><span className="portal-agenda-arrow">↗</span></Link>; })}</div> : <div className="portal-empty portal-agenda-empty">Belum ada agenda proyek mendatang.</div>}
+        <Link className="portal-agenda-link" href="/peluang-proyek">Lihat peluang proyek <span>→</span></Link>
+      </aside>
     </section>
-    <section className="closing-banner"><div className="shell closing-inner"><span className="eyebrow">MARI MEMULAI</span><h2>Setiap kolaborasi<br/>punya <em>cerita pertama.</em></h2><Link className="button button-light" href="/kreator">Mulai jelajahi <span>↗</span></Link></div></section>
+
+    <section className="portal-explore shell"><div className="portal-explore-title"><span className="portal-explore-symbol" aria-hidden="true">✣</span><div><p className="eyebrow">TEMUKAN JALAN ANDA</p><h2>Jelajahi ekosistem Kreavana</h2><p>Pintu masuk menuju orang, proyek, dan karya yang tepat.</p></div></div><div className="portal-shortcuts"><Link href="/peluang-proyek"><span className="shortcut-icon shortcut-violet">↗</span><strong>Peluang proyek</strong><small>Temukan proyek sesuai keahlian</small></Link><Link href="/kreator"><span className="shortcut-icon shortcut-pink">✳</span><strong>Kreator & talenta</strong><small>Kenali talenta kreatif</small></Link><Link href="/marketplace-karya"><span className="shortcut-icon shortcut-orange">◇</span><strong>Marketplace karya</strong><small>Jelajahi karya orisinal</small></Link></div></section>
+
+    <section className="portal-feature-band"><div className="shell portal-feature-head"><div><p className="eyebrow">KREATOR PILIHAN</p><h2>Di balik setiap karya, <em>ada cerita.</em></h2></div><Link href="/kreator">Lihat semua kreator ↗</Link></div><div className="shell">{creators.length ? <div className="card-grid">{creators.map((creator) => <CreatorCard key={creator.id} creator={creator} />)}</div> : <div className="portal-empty">Belum ada kreator yang tersedia.</div>}</div></section>
+
+    <section className="portal-works shell"><div className="portal-feature-head"><div><p className="eyebrow">KARYA ORISINAL</p><h2>Gagasan yang <em>menjadi nyata.</em></h2></div><Link href="/marketplace-karya">Jelajahi karya ↗</Link></div>{worksPage.data.length ? <div className="card-grid">{worksPage.data.map((item) => <MarketplaceCard key={item.id} item={item} />)}</div> : <div className="portal-empty">Belum ada karya untuk ditampilkan.</div>}</section>
+
+    <section className="portal-closing"><div className="shell portal-closing-inner"><div><p className="eyebrow">BERSAMA, MEMBANGUN INDUSTRI KREATIF INDONESIA</p><h2>Kreativitas hari ini,<br/><em>masa depan Indonesia.</em></h2></div><div className="portal-metrics"><div><strong>{creatorResponse?.meta?.total ?? "—"}</strong><span>Kreator tersedia</span></div><div><strong>{worksPage.total}</strong><span>Karya tersedia</span></div><div><strong>{projects.length}</strong><span>Peluang ditampilkan</span></div></div><Link className="portal-primary-action" href="/peluang-proyek">Jelajahi peluang <span>↗</span></Link></div></section>
   </>;
 }

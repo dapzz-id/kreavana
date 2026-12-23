@@ -6,11 +6,13 @@ export function SiteHeader() {
     <div className="shell header-inner">
       <Brand />
       <nav className="desktop-nav" aria-label="Navigasi utama">
-        <Link href="/kreator">Temukan kreator</Link>
-        <Link href="/peluang-proyek">Peluang proyek</Link>
-        <Link href="/marketplace-karya">Karya pilihan</Link>
+        <Link href="/">Beranda</Link>
+        <Link href="/peluang-proyek">Peluang</Link>
+        <Link href="/kreator">Kreator</Link>
+        <Link href="/marketplace-karya">Marketplace karya</Link>
       </nav>
-      <Link className="header-cta" href="/kreator">Jelajahi platform <span aria-hidden="true">↗</span></Link>
+      <Link className="header-cta" href="/peluang-proyek">Jelajahi peluang <span aria-hidden="true">↗</span></Link>
+      <details className="mobile-menu"><summary aria-label="Buka navigasi">☰</summary><nav aria-label="Navigasi mobile"><Link href="/">Beranda</Link><Link href="/peluang-proyek">Peluang</Link><Link href="/kreator">Kreator</Link><Link href="/marketplace-karya">Marketplace karya</Link></nav></details>
     </div>
   </header>;
 }

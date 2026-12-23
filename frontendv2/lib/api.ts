@@ -20,6 +20,8 @@ export type Opportunity = {
   budget_range?: string | null;
   poster_url?: string | null;
   banner_url?: string | null;
+  event_date?: string | null;
+  event_start_date?: string | null;
   created_at?: string | null;
   poster?: { name?: string | null } | null;
 };
