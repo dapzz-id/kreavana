@@ -32,7 +32,18 @@ APP_LINK="${V2_ROOT}/app"
 SOURCE_LINK="${V2_ROOT}/source"
 STAGE_BOOTSTRAP="/var/www/kreavana-dev-build/kreavana_frontendv2_bootstrap.tar.gz"
 PORT="${FRONTENDV2_PORT:-3002}"
-DEPLOY_USER="${DEPLOY_USER:-$(stat -c '%U' "${MONOREPO_ROOT}/frontend/build/web" 2>/dev/null || stat -c '%U' "${MONOREPO_ROOT}" 2>/dev/null || echo root)}"
+if [ -z "${DEPLOY_USER:-}" ]; then
+  for _path in "${MONOREPO_ROOT}" "${MONOREPO_ROOT}/backend"; do
+    _cand="$(stat -c '%U' "${_path}" 2>/dev/null || true)"
+    if [ -n "${_cand}" ] && [ "${_cand}" != "UNKNOWN" ] && id -u "${_cand}" >/dev/null 2>&1; then
+      DEPLOY_USER="${_cand}"
+      break
+    fi
+  done
+fi
+if [ -z "${DEPLOY_USER:-}" ] || [ "${DEPLOY_USER}" = "UNKNOWN" ] || ! id -u "${DEPLOY_USER}" >/dev/null 2>&1; then
+  DEPLOY_USER="root"
+fi
 
 if [ ! -f "${SOURCE_DIR}/package.json" ]; then
   echo "ERROR: Direktori ${SOURCE_DIR} tidak ditemukan. Pastikan ${MONOREPO_ROOT} sudah pull main terbaru." >&2
@@ -102,7 +113,7 @@ if [ ! -f "${APP_LINK}/server.js" ]; then
   if [ -f "${STAGE_BOOTSTRAP}" ]; then
     NEW_REL="${RELEASES_DIR}/bootstrap_$(date +%Y%m%d%H%M%S)"
     mkdir -p "${NEW_REL}"
-    tar -xzf "${STAGE_BOOTSTRAP}" -C "${NEW_REL}"
+    tar --no-same-owner -xzf "${STAGE_BOOTSTRAP}" -C "${NEW_REL}"
     rm -f "${STAGE_BOOTSTRAP}"
     echo "  -> Diekstrak dari bootstrap CI archive ke ${NEW_REL}."
   else

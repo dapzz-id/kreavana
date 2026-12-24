@@ -491,7 +491,7 @@ jobs:
               "set -euo pipefail; \
                echo '${ARCHIVE_SHA256}  ${REMOTE_ARCHIVE}' | sha256sum -c -; \
                rm -rf /var/www/kreavana-dev-build && mkdir -p /var/www/kreavana-dev-build; \
-               tar -xzf '${REMOTE_ARCHIVE}' -C /var/www/kreavana-dev-build; \
+               tar --no-same-owner -xzf '${REMOTE_ARCHIVE}' -C /var/www/kreavana-dev-build; \
                rm -f '${REMOTE_ARCHIVE}'; \
                rm -rf /var/www/kreavana-dev/frontend/build/web && \
                mkdir -p /var/www/kreavana-dev/frontend/build/web && \
@@ -648,6 +648,7 @@ jobs:
 
           if [ "$UPLOAD_OK" -ne 1 ]; then
             echo "ERROR: Gagal mengunggah arsip Next.js V2 setelah 3 percobaan."
+            echo "HINT: Pastikan secret KREAVANA_DEV_VPS_HOST berisi IP VPS langsung (bukan domain di balik proxy Cloudflare) dan port KREAVANA_DEV_VPS_PORT diizinkan di UFW."
             exit 1
           fi
 
@@ -668,7 +669,7 @@ jobs:
                if mkdir -p \"\$REL_DIR\" 2>/dev/null; then \
                  if [ -f '${REMOTE_ARCHIVE}' ]; then \
                    rm -rf \"\$REL_DIR\"/* \"\$REL_DIR\"/.[!.]* 2>/dev/null || true; \
-                   tar -xzf '${REMOTE_ARCHIVE}' -C \"\$REL_DIR\"; \
+                   tar --no-same-owner -xzf '${REMOTE_ARCHIVE}' -C \"\$REL_DIR\"; \
                  fi; \
                  chmod -R g+rX \"\$REL_DIR\" || true; \
                  ln -sfn /var/www/kreavana-dev/frontendv2 \"\$V2_ROOT/source\" || true; \
