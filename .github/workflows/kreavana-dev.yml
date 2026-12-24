@@ -107,9 +107,9 @@ jobs:
           BUILD_FLUTTER=false
           BUILD_FRONTENDV2=false
 
-          if printf '%s\n' "$CHANGED_FILES" | grep -qE '^(frontend/|\.github/workflows/kreavana-dev\.yml$)'; then
+          if printf '%s\n' "$CHANGED_FILES" | grep -qE '^frontend/'; then
             BUILD_FLUTTER=true
-            echo "Frontend (Flutter) or workflow changes detected ($BASE_REF..HEAD) -> will trigger Flutter Web job."
+            echo "Frontend (Flutter) changes detected ($BASE_REF..HEAD) -> will trigger Flutter Web job."
           fi
 
           if printf '%s\n' "$CHANGED_FILES" | grep -qE '^(frontendv2/|\.github/workflows/kreavana-dev\.yml$)'; then
@@ -188,8 +188,12 @@ jobs:
 
           echo "build_flutter=$BUILD_FLUTTER" >> "$GITHUB_OUTPUT"
           echo "build_frontendv2=$BUILD_FRONTENDV2" >> "$GITHUB_OUTPUT"
-          [ "$BUILD_FLUTTER" = "false" ] && echo "No Flutter changes ($BASE_REF..HEAD) and previous build succeeded -> Flutter Web skipped."
-          [ "$BUILD_FRONTENDV2" = "false" ] && echo "No Next.js V2 changes ($BASE_REF..HEAD) and previous build succeeded -> Next.js V2 skipped."
+          if [ "$BUILD_FLUTTER" = "false" ]; then
+            echo "No Flutter changes ($BASE_REF..HEAD) and previous build succeeded -> Flutter Web skipped."
+          fi
+          if [ "$BUILD_FRONTENDV2" = "false" ]; then
+            echo "No Next.js V2 changes ($BASE_REF..HEAD) and previous build succeeded -> Next.js V2 skipped."
+          fi
 
       - name: Select Flutter Runner (Auto)
         id: runner
@@ -673,8 +677,11 @@ jobs:
                  test -f \"\$V2_ROOT/app/server.js\"; \
                  rm -f '${REMOTE_ARCHIVE}'; \
                  CURRENT_REL=\$(readlink -f \"\$V2_ROOT/app\" || true); \
-                 ls -1dt \"\$RELEASES_DIR\"/run_* \"\$RELEASES_DIR\"/initial_* \"\$RELEASES_DIR\"/bootstrap_* 2>/dev/null | tail -n +3 | while IFS= read -r old_rel; do \
-                   [ -n \"\$old_rel\" ] && [ \"\$old_rel\" != \"\$CURRENT_REL\" ] && rm -rf \"\$old_rel\" || true; \
+                 (ls -1dt \"\$RELEASES_DIR\"/*/ 2>/dev/null || true) | tail -n +3 | while IFS= read -r old_rel; do \
+                   old_clean=\"\${old_rel%/}\"; \
+                   if [ -n \"\$old_clean\" ] && [ \"\$old_clean\" != \"\$CURRENT_REL\" ]; then \
+                     rm -rf \"\$old_clean\" || true; \
+                   fi; \
                  done; \
                  if [ -x /usr/local/sbin/reload-kreavana-frontendv2.sh ] && sudo -n /usr/local/sbin/reload-kreavana-frontendv2.sh; then \
                    echo 'Kreavana DEV V2 standalone deployed & reloaded OK'; \
