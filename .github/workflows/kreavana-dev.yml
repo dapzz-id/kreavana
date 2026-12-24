@@ -405,11 +405,12 @@ jobs:
           fi
           mkdir -p "$TEMP_DIR"
           KEY_FILE=$(mktemp "$TEMP_DIR/kreavana_dev_ci.XXXXXX")
+          PUB_KEY_FILE="${KEY_FILE}.pub"
           KNOWN_HOSTS_FILE=$(mktemp "$TEMP_DIR/known_hosts.XXXXXX")
           ARCHIVE_FILE="$TEMP_DIR/kreavana_web_${GITHUB_RUN_ID:-local}_${GITHUB_RUN_ATTEMPT:-1}.tar.gz"
 
           cleanup_local_ssh() {
-            rm -f "$KEY_FILE" "$KNOWN_HOSTS_FILE" "$ARCHIVE_FILE" || true
+            rm -f "$KEY_FILE" "$PUB_KEY_FILE" "$KNOWN_HOSTS_FILE" "$ARCHIVE_FILE" || true
             [ -n "${SSH_AGENT_PID:-}" ] && ssh-agent -k >/dev/null 2>&1 || true
           }
           trap cleanup_local_ssh EXIT
@@ -440,6 +441,8 @@ jobs:
             fi
           fi
           unset CLEAN_SSH_PASSPHRASE
+          ssh-keygen -y -f "$KEY_FILE" > "$PUB_KEY_FILE"
+          chmod 600 "$PUB_KEY_FILE"
           ssh-add "$KEY_FILE" </dev/null >/dev/null
           rm -f "$KEY_FILE"
 
@@ -447,6 +450,10 @@ jobs:
           ssh-add -l -E sha256
 
           SSH_OPTS=(
+            -F /dev/null
+            -i "$PUB_KEY_FILE"
+            -o "IdentityAgent=$SSH_AUTH_SOCK"
+            -o IdentitiesOnly=yes
             -o PreferredAuthentications=publickey
             -o PasswordAuthentication=no
             -o StrictHostKeyChecking=yes
@@ -569,13 +576,14 @@ jobs:
           fi
           mkdir -p "$TEMP_DIR"
           KEY_FILE=$(mktemp "$TEMP_DIR/kreavana_v2_ci.XXXXXX")
+          PUB_KEY_FILE="${KEY_FILE}.pub"
           KNOWN_HOSTS_FILE=$(mktemp "$TEMP_DIR/known_hosts_v2.XXXXXX")
           STAGE_DIR=$(mktemp -d "$TEMP_DIR/kreavana_v2_stage.XXXXXX")
           ARCHIVE_FILE="$TEMP_DIR/kreavana_v2_${GITHUB_RUN_ID:-local}_${GITHUB_RUN_ATTEMPT:-1}.tar.gz"
 
           cleanup_local_ssh() {
             rm -rf "$STAGE_DIR" || true
-            rm -f "$KEY_FILE" "$KNOWN_HOSTS_FILE" "$ARCHIVE_FILE" || true
+            rm -f "$KEY_FILE" "$PUB_KEY_FILE" "$KNOWN_HOSTS_FILE" "$ARCHIVE_FILE" || true
             [ -n "${SSH_AGENT_PID:-}" ] && ssh-agent -k >/dev/null 2>&1 || true
           }
           trap cleanup_local_ssh EXIT
@@ -604,10 +612,16 @@ jobs:
             fi
           fi
           unset CLEAN_SSH_PASSPHRASE
+          ssh-keygen -y -f "$KEY_FILE" > "$PUB_KEY_FILE"
+          chmod 600 "$PUB_KEY_FILE"
           ssh-add "$KEY_FILE" </dev/null >/dev/null
           rm -f "$KEY_FILE"
 
           SSH_OPTS=(
+            -F /dev/null
+            -i "$PUB_KEY_FILE"
+            -o "IdentityAgent=$SSH_AUTH_SOCK"
+            -o IdentitiesOnly=yes
             -o PreferredAuthentications=publickey
             -o PasswordAuthentication=no
             -o StrictHostKeyChecking=yes
