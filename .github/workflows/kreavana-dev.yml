@@ -371,7 +371,7 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: stable
-          cache: ${{ runner.os == 'Linux' }}
+          cache: false
 
       - name: Flutter version
         run: flutter --version
