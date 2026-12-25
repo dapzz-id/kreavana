@@ -30,3 +30,8 @@ export function roleLabel(account: Account): string {
   if (sub) return sub.charAt(0).toUpperCase() + sub.slice(1);
   return { user: "Klien", creator: "Kreator", admin: "Administrator", marketing: "Marketing" }[account.role || ""] || "Anggota";
 }
+
+export function canManagePerformerPortfolio(account: Account) {
+  return Boolean(performerRole(account) && account.permissions?.includes("view_dashboard")
+    && account.permissions.includes("manage_own_profile"));
+}

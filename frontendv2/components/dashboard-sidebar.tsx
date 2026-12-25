@@ -18,7 +18,9 @@ function NavIcon({ name }: { name: "home" | "compass" | "people" | "work" | "lin
 export function DashboardSidebar({ account }: { account: Account }) {
   const performer = performerRole(account);
   const pathname = usePathname();
-  const active = pathname.startsWith("/dashboard/rekomendasi-peluang") ? "opportunities" : pathname.startsWith("/dashboard/afiliasi") ? "affiliation" : "overview";
+  const active = pathname.startsWith("/dashboard/portofolio") ? "portfolio"
+    : pathname.startsWith("/dashboard/rekomendasi-peluang") ? "opportunities"
+    : pathname.startsWith("/dashboard/afiliasi") ? "affiliation" : "overview";
   const showOpportunities = canExploreOpportunities(account) && (account.permissions?.includes("view_opportunities") ?? !performer);
   return <aside className="dash-sidebar">
     <Link className="dash-brand" href="/dashboard"><Image src="/kreavana-logo.png" alt="" width={38} height={38} /><strong>Kreavana</strong></Link>
@@ -29,7 +31,7 @@ export function DashboardSidebar({ account }: { account: Account }) {
         {performer && account.permissions?.includes("view_dashboard") && <>
           <Link href="/dashboard#kontrak"><NavIcon name="work" /> Kontrak saya</Link>
           <Link href="/dashboard#lamaran"><NavIcon name="people" /> Lamaran saya</Link>
-          {account.permissions.includes("manage_own_profile") && <Link href="/dashboard#portofolio"><NavIcon name="work" /> Portofolio</Link>}
+          {account.permissions.includes("manage_own_profile") && <Link className={active === "portfolio" ? "active" : ""} href="/dashboard/portofolio"><NavIcon name="work" /> Portofolio</Link>}
         </>}
         {showOpportunities && <Link className={active === "opportunities" ? "active" : ""} href="/dashboard/rekomendasi-peluang"><NavIcon name="compass" /> Rekomendasi peluang</Link>}
         <Link className={active === "affiliation" ? "active" : ""} href="/dashboard/afiliasi"><NavIcon name="link" /> Afiliasi &amp; Reputasi</Link>

@@ -7,6 +7,8 @@ const projectRoot = path.dirname(fileURLToPath(import.meta.url));
 const nextConfig: NextConfig = {
   output: "standalone",
   outputFileTracingRoot: projectRoot,
+  // Allow a 5 MiB portfolio cover plus multipart form overhead.
+  experimental: { serverActions: { bodySizeLimit: "6mb" } },
   poweredByHeader: false,
   async headers() {
     return [{ source: "/:path*", headers: [

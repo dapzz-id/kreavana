@@ -30,14 +30,15 @@ const statusLabels = new Map(Object.entries({
   shortlisted: "Lolos seleksi", withdrawn: "Ditarik", counter_offer: "Negosiasi",
 }));
 
-function Panel({ id, title, caption, empty, children }: {
+function Panel({ id, title, caption, empty, children, manage }: {
+  manage?: boolean;
   id: string; title: string; caption: string; empty: string; children: ReactNode[] | undefined;
 }) {
   return <section id={id} aria-labelledby={id + "-title"} className={"dash-work-panel " + styles.panel}>
     <div className="dash-section-head"><div>
       <span>{caption}</span>
       <h2 id={id + "-title"}>{title}</h2>
-    </div></div>
+    </div>{manage && <Link href="/dashboard/portofolio">Kelola ↗</Link>}</div>
     {!children ? <p className="dash-empty" role="status">Data gagal dimuat. Coba muat ulang halaman.</p>
       : children.length ? <PerformerList label={title}>{children}</PerformerList>
       : <p className="dash-empty">{empty}</p>}
@@ -90,7 +91,7 @@ export async function PerformerDashboard({ account, discipline }: { account: Acc
         <span>AKSES CEPAT</span>
         <strong>{discipline.label}</strong>
         <p>{portfolio && Array.isArray(works) && works.length + " karya di portofolio"}</p>
-        {portfolio && <a href="#portofolio">Portofolio saya <b>↓</b></a>}
+        {portfolio && <Link href="/dashboard/portofolio">Kelola portofolio <b>↗</b></Link>}
         <a href="#lamaran">Lamaran saya <b>↓</b></a>
       </aside>
     </section>
@@ -124,7 +125,7 @@ export async function PerformerDashboard({ account, discipline }: { account: Acc
           <small><mark>{statusLabels.get(item.status) ?? item.status}</mark>{item.bid_price} · {item.created_at}</small>
         </li>)}
       </Panel>
-      {portfolio && <Panel id="portofolio" title="Portofolio saya" caption="KARYA" empty="Belum ada karya di portofolio.">
+      {portfolio && <Panel id="portofolio" title="Portofolio saya" caption="KARYA" empty="Belum ada karya di portofolio." manage>
         {Array.isArray(works) ? works.map(item => <li key={item.id}>
           <strong>{item.title}</strong>
           <small>{[item.category, item.location].filter(Boolean).join(" · ")}</small>
