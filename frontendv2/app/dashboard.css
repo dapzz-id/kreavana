@@ -40,7 +40,9 @@ body:has(.dashboard-shell){background:#f7f7f7;color:#111111}
 
 /* Dashboard overview */
 body:has(.dashboard-shell){background:#f7f7f7}
-.dash-sidebar{border-right-color:#e5e5e5}
+.dash-sidebar{border-right-color:#e5e5e5;overflow-y:auto}
+.dash-hero-actions{flex-wrap:wrap}
+.dash-hero-actions a:not(:first-child){font-size:11px;color:#fff;font-weight:800}
 .dash-brand{height:76px;font-size:19px}
 .dash-sidebar-body{padding-top:34px}
 .dash-nav-caption{color:#737373}

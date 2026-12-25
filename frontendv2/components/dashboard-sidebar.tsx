@@ -6,8 +6,9 @@ import { usePathname } from "next/navigation";
 import type { Account } from "@/lib/auth-server";
 import { canExploreOpportunities, performerRole, roleLabel } from "@/lib/dashboard-role";
 
-function NavIcon({ name }: { name: "home" | "compass" | "people" | "work" | "link" }) {
+function NavIcon({ name }: { name: "home" | "compass" | "people" | "work" | "link" | "calendar" }) {
   const path = name === "home" ? <><path d="m3 10 9-7 9 7v10H3z" /><path d="M9 20v-7h6v7" /></>
+    : name === "calendar" ? <><rect x="3" y="5" width="18" height="16" rx="3" /><path d="M7 3v4m10-4v4M3 10h18M7 15h3m4 0h3" /></>
     : name === "compass" ? <><circle cx="12" cy="12" r="9" /><path d="m15.5 8.5-2 5-5 2 2-5z" /></>
     : name === "people" ? <><circle cx="9" cy="8" r="3" /><path d="M3 20v-2a6 6 0 0 1 12 0v2M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5v1" /></>
     : name === "link" ? <><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></>
@@ -19,6 +20,7 @@ export function DashboardSidebar({ account }: { account: Account }) {
   const performer = performerRole(account);
   const pathname = usePathname();
   const active = pathname.startsWith("/dashboard/portofolio") ? "portfolio"
+    : pathname.startsWith("/dashboard/kalender") ? "calendar"
     : pathname.startsWith("/dashboard/profil-profesional") ? "profile"
     : pathname.startsWith("/dashboard/paket-layanan") ? "services"
     : pathname.startsWith("/dashboard/rekomendasi-peluang") ? "opportunities"
@@ -32,6 +34,7 @@ export function DashboardSidebar({ account }: { account: Account }) {
         <Link className={active === "overview" ? "active" : ""} href="/dashboard"><NavIcon name="home" /> Beranda</Link>
         {performer && account.permissions?.includes("view_dashboard") && <>
           {account.permissions.includes("manage_own_profile") && <>
+            <Link className={active === "calendar" ? "active" : ""} href="/dashboard/kalender"><NavIcon name="calendar" /> Kalender &amp; jadwal</Link>
             <Link className={active === "profile" ? "active" : ""} href="/dashboard/profil-profesional"><NavIcon name="people" /> Profil profesional</Link>
             <Link className={active === "services" ? "active" : ""} href="/dashboard/paket-layanan"><NavIcon name="work" /> Paket &amp; tarif</Link>
           </>}

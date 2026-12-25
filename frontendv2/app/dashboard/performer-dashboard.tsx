@@ -84,6 +84,7 @@ export async function PerformerDashboard({ account, discipline }: { account: Acc
         <div className="dash-hero-actions">
           {explore && <a href="#peluang">Lihat peluang <span aria-hidden="true">↓</span></a>}
           <a href="#kontrak">Cek kontrak ↓</a>
+          {portfolio && <Link href="/dashboard/kalender">Atur jadwal ↗</Link>}
           {!explore && <a href="#lamaran">Cek lamaran ↓</a>}
         </div>
       </div>

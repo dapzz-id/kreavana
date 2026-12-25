@@ -42,6 +42,8 @@ export default async function ProfessionalProfile() {
         <dl><dt>Kapasitas kerja</dt><dd>{profile.max_work_capacity ?? "Belum diatur"}</dd>
           <dt>Pengikut</dt><dd>{profile.followers_count ?? "—"}</dd>
           <dt>Menunggu tinjauan</dt><dd>{services?.filter(item => item.status === "pending").length ?? "—"}</dd></dl>
+        <Link href="/dashboard/kalender">Atur jadwal harian ↗</Link>
+        <br />
         <Link href={packagesPath}>Kelola paket dan tarif ↗</Link>
       </section>
     </div>
