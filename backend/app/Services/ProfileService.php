@@ -36,7 +36,7 @@ class ProfileService extends BaseService
     {
         $user = $this->userRepo->find($userId);
         $user->ensureReferralCode();
-        if ($user->isInstitutionOrAgency()) {
+        if ($user->isOrganizationAccount()) {
             $user->ensureInstitutionCode();
         }
         $application = $this->creatorAppRepo->findLatestByUserId($userId);
@@ -47,7 +47,7 @@ class ProfileService extends BaseService
         }
 
         if ($user->affiliated_institution_id) {
-            $inst = \App\Models\User::select(['id', 'name', 'username', 'avatar_url', 'institution_code'])
+            $inst = \App\Models\User::select(['id', 'name', 'username', 'avatar_url', 'institution_code', 'role', 'sub_role'])
                 ->find($user->affiliated_institution_id);
             if ($inst) {
                 $userData['affiliated_institution'] = [
@@ -56,11 +56,14 @@ class ProfileService extends BaseService
                     'username' => $inst->username,
                     'avatar_url' => $inst->avatar_url,
                     'institution_code' => $inst->institution_code,
+                    'organization_type' => app(\App\Services\AffiliationRatingService::class)->resolveOrganizationType($inst),
                 ];
             }
+            $userData['affiliation_unlink_policy'] = $user->resolveAffiliationUnlinkPolicy();
         }
 
-        if ($user->isInstitutionOrAgency()) {
+        if ($user->isOrganizationAccount()) {
+            $userData['allow_member_unlink'] = (bool) ($user->allow_member_unlink ?? true);
             $userData['institution_rating_summary'] = app(\App\Services\AffiliationRatingService::class)
                 ->getReputationSummary($user, 5);
         }
@@ -510,10 +513,12 @@ class ProfileService extends BaseService
             }
         }
 
-        if ($user->isInstitutionOrAgency()) {
+        if ($user->isOrganizationAccount()) {
             $data['is_organization'] = true;
             $data['is_government'] = $user->isGovernment();
+            $data['is_corporate'] = $user->isCorporate();
             $data['institution_code'] = $user->ensureInstitutionCode();
+            $data['allow_member_unlink'] = (bool) ($user->allow_member_unlink ?? true);
             $data['institution_rating_summary'] = app(\App\Services\AffiliationRatingService::class)
                 ->getReputationSummary($user, 10);
         }

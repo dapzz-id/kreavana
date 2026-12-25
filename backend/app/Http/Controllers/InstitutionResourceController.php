@@ -910,6 +910,8 @@ class InstitutionResourceController extends Controller
                     'is_verified' => true,
                     'verification_type' => 'institution',
                     'email_verified_at' => $existingUser->email_verified_at ?? now(),
+                    'affiliated_institution_id' => $ownerId,
+                    'affiliated_at' => $existingUser->affiliated_at ?? now(),
                 ]);
                 $staffUser = $existingUser->fresh();
             } else {
@@ -923,6 +925,8 @@ class InstitutionResourceController extends Controller
                     'is_verified' => true,
                     'verification_type' => 'institution',
                     'email_verified_at' => now(),
+                    'affiliated_institution_id' => $ownerId,
+                    'affiliated_at' => now(),
                 ]);
             }
 

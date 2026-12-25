@@ -6,16 +6,18 @@ import { usePathname } from "next/navigation";
 import type { Account } from "@/lib/auth-server";
 import { canExploreOpportunities, roleLabel } from "@/lib/dashboard-role";
 
-function NavIcon({ name }: { name: "home" | "compass" | "people" | "work" }) {
+function NavIcon({ name }: { name: "home" | "compass" | "people" | "work" | "link" }) {
   const path = name === "home" ? <><path d="m3 10 9-7 9 7v10H3z" /><path d="M9 20v-7h6v7" /></>
     : name === "compass" ? <><circle cx="12" cy="12" r="9" /><path d="m15.5 8.5-2 5-5 2 2-5z" /></>
     : name === "people" ? <><circle cx="9" cy="8" r="3" /><path d="M3 20v-2a6 6 0 0 1 12 0v2M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5v1" /></>
+    : name === "link" ? <><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></>
     : <><rect x="3" y="7" width="18" height="13" rx="2" /><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18" /></>;
   return <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{path}</svg>;
 }
 
 export function DashboardSidebar({ account }: { account: Account }) {
-  const active = usePathname().startsWith("/dashboard/rekomendasi-peluang") ? "opportunities" : "overview";
+  const pathname = usePathname();
+  const active = pathname.startsWith("/dashboard/rekomendasi-peluang") ? "opportunities" : pathname.startsWith("/dashboard/afiliasi") ? "affiliation" : "overview";
   const showOpportunities = canExploreOpportunities(account) && account.permissions?.includes("view_opportunities") !== false;
   return <aside className="dash-sidebar">
     <Link className="dash-brand" href="/dashboard"><Image src="/kreavana-logo.png" alt="" width={38} height={38} /><strong>Kreavana</strong></Link>
@@ -24,6 +26,7 @@ export function DashboardSidebar({ account }: { account: Account }) {
       <nav className="dash-nav" aria-label="Navigasi dashboard">
         <Link className={active === "overview" ? "active" : ""} href="/dashboard"><NavIcon name="home" /> Beranda</Link>
         {showOpportunities && <Link className={active === "opportunities" ? "active" : ""} href="/dashboard/rekomendasi-peluang"><NavIcon name="compass" /> Rekomendasi peluang</Link>}
+        <Link className={active === "affiliation" ? "active" : ""} href="/dashboard/afiliasi"><NavIcon name="link" /> Afiliasi &amp; Reputasi</Link>
         <Link href="/kreator"><NavIcon name="people" /> Temukan kreator</Link>
         <Link href="/marketplace-karya"><NavIcon name="work" /> Marketplace karya</Link>
       </nav>

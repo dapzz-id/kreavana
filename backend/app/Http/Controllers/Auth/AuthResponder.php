@@ -85,11 +85,11 @@ trait AuthResponder
         }
 
         $referralCode = $user ? $user->ensureReferralCode() : null;
-        $institutionCode = ($user && ($user->isInstitutionOrAgency() || $isInst))
+        $institutionCode = ($user && ($user->isOrganizationAccount() || $isInst))
             ? ($user->institution_code ?: $user->ensureInstitutionCode())
             : null;
         $affiliatedInst = ($user && $user->affiliated_institution_id)
-            ? User::select(['id', 'name', 'username', 'avatar_url', 'institution_code'])->find($user->affiliated_institution_id)
+            ? User::select(['id', 'name', 'username', 'avatar_url', 'institution_code', 'role', 'sub_role'])->find($user->affiliated_institution_id)
             : null;
 
         $data = [
@@ -109,7 +109,10 @@ trait AuthResponder
                     'username' => $affiliatedInst->username,
                     'avatar_url' => $affiliatedInst->avatar_url,
                     'institution_code' => $affiliatedInst->institution_code,
+                    'organization_type' => app(\App\Services\AffiliationRatingService::class)->resolveOrganizationType($affiliatedInst),
                 ] : null,
+                'affiliation_unlink_policy' => $user->affiliated_institution_id ? $user->resolveAffiliationUnlinkPolicy() : null,
+                'allow_member_unlink' => $user->isOrganizationAccount() ? (bool) ($user->allow_member_unlink ?? true) : null,
                 'email' => $user->email,
                 'phone' => $user->phone,
                 'role' => $user->role->value,

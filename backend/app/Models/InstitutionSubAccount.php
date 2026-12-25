@@ -17,6 +17,8 @@ class InstitutionSubAccount extends Model
         'institution_resource_id',
         'password_hash',
         'is_active',
+        'allow_self_unlink',
+        'unlinked_at',
         'password_changed_at',
     ];
 
@@ -28,6 +30,8 @@ class InstitutionSubAccount extends Model
     {
         return [
             'is_active' => 'boolean',
+            'allow_self_unlink' => 'boolean',
+            'unlinked_at' => 'datetime',
             'password_changed_at' => 'datetime',
         ];
     }

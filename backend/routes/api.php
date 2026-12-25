@@ -159,6 +159,16 @@ Route::middleware(['auth:api', 'user.not_suspended'])->group(function () {
         Route::get('permissions', [ProfileController::class, 'permissions'])->middleware('permission:view_own_profile');
         Route::get('history', [ProfileController::class, 'history'])->middleware('permission:manage_own_profile');
         Route::post('apply-creator', [ProfileController::class, 'applyCreator'])->middleware(['role:user', 'module:creator_registration_enabled']);
+        Route::post('affiliation/link', [ProfileController::class, 'linkAffiliation'])->middleware(['permission:manage_own_profile', 'throttle:20,1']);
+        Route::post('affiliation/unlink', [ProfileController::class, 'unlinkAffiliation'])->middleware(['permission:manage_own_profile', 'throttle:20,1']);
+    });
+
+    // Organization (Corporate / Institution / Government) Affiliation Policy & Member Management
+    Route::prefix('institutions')->group(function () {
+        Route::put('affiliation-policy', [\App\Http\Controllers\InstitutionReputationController::class, 'updateAffiliationPolicy'])->middleware('throttle:30,1');
+        Route::get('affiliates', [\App\Http\Controllers\InstitutionReputationController::class, 'affiliates'])->middleware('throttle:60,1');
+        Route::delete('affiliates/{memberId}', [\App\Http\Controllers\InstitutionReputationController::class, 'removeAffiliate'])->middleware('throttle:30,1');
+        Route::patch('affiliates/{memberId}/unlink-policy', [\App\Http\Controllers\InstitutionReputationController::class, 'updateAffiliateUnlinkPolicy'])->middleware('throttle:30,1');
     });
 
     // Verification
