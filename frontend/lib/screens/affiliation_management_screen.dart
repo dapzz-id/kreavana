@@ -3,8 +3,8 @@ import 'package:flutter/services.dart';
 import '../features/auth/services/auth_service.dart';
 import '../models/user_model.dart';
 import '../services/api_service.dart';
-import '../services/app_router.dart';
 import '../services/profile_service.dart';
+import '../services/user_store.dart';
 import '../widgets/app_pagination_bar.dart';
 
 class AffiliationManagementScreen extends StatefulWidget {
@@ -55,12 +55,10 @@ class _AffiliationManagementScreenState
   }
 
   Future<void> _refreshProfile() async {
-    final res = await ProfileService.getProfile();
+    final res = await ProfileService.getProfile(_user.id ?? '');
     if (!mounted) return;
-    if (res['status'] == true && res['data'] is Map) {
-      final userData = Map<String, dynamic>.from(res['data'] as Map);
-      final updated = UserModel.fromJson(userData);
-      await AuthService.saveUserData(userData);
+    if (res.success && res.user != null) {
+      final updated = res.user!;
       currentUserNotifier.value = updated;
       widget.onUserUpdated?.call(updated);
       setState(() {
