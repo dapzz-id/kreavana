@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { accountGet, type Account } from "@/lib/auth-server";
 import type { Opportunity } from "@/lib/api";
-import type { performerRole } from "@/lib/dashboard-role";
+import { canApply, type performerRole } from "@/lib/dashboard-role";
 import { PerformerList } from "./performer-list";
 import styles from "./performer.module.css";
 
@@ -24,7 +24,7 @@ type Overview = {
 };
 
 const statusLabels = new Map(Object.entries({
-  draft: "Draf", proposed: "Diajukan", approved: "Disetujui", escrow_paid: "Dana dititipkan",
+  under_consideration: "Dipertimbangkan", draft: "Draf", proposed: "Diajukan", approved: "Disetujui", escrow_paid: "Dana dititipkan",
   active: "Aktif", cancel_requested: "Pembatalan diajukan", disputed: "Dalam sengketa",
   pending: "Menunggu", submitted: "Terkirim", rejected: "Ditolak", accepted: "Diterima",
   shortlisted: "Lolos seleksi", withdrawn: "Ditarik", counter_offer: "Negosiasi",
@@ -95,7 +95,7 @@ export async function PerformerDashboard({ account, discipline }: { account: Acc
         {portfolio && <Link href="/dashboard/portofolio">Kelola portofolio <b>↗</b></Link>}
         {portfolio && <Link href="/dashboard/profil-profesional">Profil profesional <b>↗</b></Link>}
         {portfolio && <Link href="/dashboard/paket-layanan">Paket &amp; tarif <b>↗</b></Link>}
-        <a href="#lamaran">Lamaran saya <b>↓</b></a>
+        {canApply(account) ? <Link href="/dashboard/lamaran">Lamaran &amp; penawaran <b>↗</b></Link> : <a href="#lamaran">Lamaran saya <b>↓</b></a>}
       </aside>
     </section>
     <div className="dash-section-head dash-metric-heading"><h2>Ringkasan akun</h2></div>
@@ -124,7 +124,7 @@ export async function PerformerDashboard({ account, discipline }: { account: Acc
       </Panel>
       <Panel id="lamaran" title="Lamaran saya" caption="LAMARAN TERBARU" empty="Kamu belum mengirim lamaran.">
         {data?.incoming_proposals?.map(item => <li key={item.id}>
-          <strong>{explore && item.opportunity_id ? <Link href={detail(item.opportunity_id)}>{item.opportunity_title} ↗</Link> : item.opportunity_title}</strong>
+          <strong>{explore && item.opportunity_id ? <Link href={canApply(account) ? "/dashboard/lamaran/" + item.opportunity_id + "?id=" + item.id : detail(item.opportunity_id)}>{item.opportunity_title} ↗</Link> : item.opportunity_title}</strong>
           <small><mark>{statusLabels.get(item.status) ?? item.status}</mark>{item.bid_price} · {item.created_at}</small>
         </li>)}
       </Panel>

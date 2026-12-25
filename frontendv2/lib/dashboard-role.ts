@@ -39,3 +39,7 @@ export function canManagePerformer(account: Account) {
   return Boolean(performerRole(account) && account.permissions?.includes("view_dashboard")
     && account.permissions.includes("manage_own_profile"));
 }
+
+export function canApply(account: Account) {
+  return canManagePerformer(account) && account.permissions?.includes("view_opportunities") === true;
+}

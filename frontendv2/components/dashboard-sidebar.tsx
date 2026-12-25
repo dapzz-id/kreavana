@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { Account } from "@/lib/auth-server";
-import { canExploreOpportunities, performerRole, roleLabel } from "@/lib/dashboard-role";
+import { canApply, canExploreOpportunities, performerRole, roleLabel } from "@/lib/dashboard-role";
 
 function NavIcon({ name }: { name: "home" | "compass" | "people" | "work" | "link" | "calendar" }) {
   const path = name === "home" ? <><path d="m3 10 9-7 9 7v10H3z" /><path d="M9 20v-7h6v7" /></>
@@ -19,7 +19,8 @@ function NavIcon({ name }: { name: "home" | "compass" | "people" | "work" | "lin
 export function DashboardSidebar({ account }: { account: Account }) {
   const performer = performerRole(account);
   const pathname = usePathname();
-  const active = pathname.startsWith("/dashboard/booking") ? "booking"
+  const active = pathname.startsWith("/dashboard/lamaran") ? "applications"
+    : pathname.startsWith("/dashboard/booking") ? "booking"
     : pathname.startsWith("/dashboard/portofolio") ? "portfolio"
     : pathname.startsWith("/dashboard/kalender") ? "calendar"
     : pathname.startsWith("/dashboard/profil-profesional") ? "profile"
@@ -40,7 +41,7 @@ export function DashboardSidebar({ account }: { account: Account }) {
             <Link className={active === "services" ? "active" : ""} href="/dashboard/paket-layanan"><NavIcon name="work" /> Paket &amp; tarif</Link>
           </>}
           {account.permissions.includes("manage_own_profile") && <Link className={active === "booking" ? "active" : ""} href="/dashboard/booking"><NavIcon name="work" /> Booking &amp; kontrak</Link>}
-          <Link href="/dashboard#lamaran"><NavIcon name="people" /> Lamaran saya</Link>
+          {canApply(account) ? <Link className={active === "applications" ? "active" : ""} href="/dashboard/lamaran"><NavIcon name="people" /> Lamaran &amp; penawaran</Link> : <Link href="/dashboard#lamaran"><NavIcon name="people" /> Lamaran saya</Link>}
           {account.permissions.includes("manage_own_profile") && <Link className={active === "portfolio" ? "active" : ""} href="/dashboard/portofolio"><NavIcon name="work" /> Portofolio</Link>}
         </>}
         {showOpportunities && <Link className={active === "opportunities" ? "active" : ""} href="/dashboard/rekomendasi-peluang"><NavIcon name="compass" /> Rekomendasi peluang</Link>}

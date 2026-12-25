@@ -1,0 +1,6 @@
+.form label {display:block;margin:16px 0;font-weight:700;font-size:13px}
+.form :is(input,select,textarea) {display:block;margin-top:7px;width:100%;min-width:0;background:white;color:#171717;font:inherit;font-weight:400;border-radius:9px;border:1px solid #ddd;padding:12px;resize:vertical}
+.form select {text-transform:capitalize}
+.form button {width:100%}
+.form [role=alert] {color:#b91c1c}
+@media(max-width:600px){.form :is(input,select,textarea) {font-size:16px}}
