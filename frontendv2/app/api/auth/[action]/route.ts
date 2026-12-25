@@ -12,7 +12,11 @@ const REMEMBER_COOKIE = "kv_remember";
 
 function sameOrigin(request: NextRequest): boolean {
   const origin = request.headers.get("origin");
-  return !!origin && origin === request.nextUrl.origin;
+  if (!origin) return false;
+  if (origin === request.nextUrl.origin) return true;
+  const host = (request.headers.get("x-forwarded-host") || request.headers.get("host") || "").split(",")[0].trim();
+  const proto = (request.headers.get("x-forwarded-proto") || "https").split(",")[0].trim();
+  return !!host && origin === `${proto}://${host}`;
 }
 
 function extractRefresh(response: Response): string | null {
