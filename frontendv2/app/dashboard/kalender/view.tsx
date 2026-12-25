@@ -80,6 +80,7 @@ export function Calendar({ initial, today, days, detail, customDates }: {
           <dt>Pekerjaan terjadwal</dt><dd>{info.booking_count}</dd>
           <dt>Sisa kapasitas</dt><dd>{info.remaining_capacity ?? "Tanpa batas"}</dd>
         </dl>
+        <Link className={s.bookings} href={"/dashboard/booking?tanggal=" + selected}>Lihat booking tanggal ini ↗</Link>
         {customDates?.includes(selected) && <strong className={s.hint}>Jadwal khusus</strong>}
         {info.notes && <p className={s.note}>{info.notes}</p>}
         {selected < today ? <p>Tanggal yang sudah lewat tidak dapat diubah.</p> :

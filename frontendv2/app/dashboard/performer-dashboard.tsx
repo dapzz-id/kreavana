@@ -83,7 +83,7 @@ export async function PerformerDashboard({ account, discipline }: { account: Acc
         <p className="dash-hero-description">Pantau tenggat kontrak dan cek perkembangan lamaranmu.</p>
         <div className="dash-hero-actions">
           {explore && <a href="#peluang">Lihat peluang <span aria-hidden="true">↓</span></a>}
-          <a href="#kontrak">Cek kontrak ↓</a>
+          {portfolio ? <Link href="/dashboard/booking">Booking &amp; kontrak ↗</Link> : <a href="#kontrak">Cek kontrak ↓</a>}
           {portfolio && <Link href="/dashboard/kalender">Atur jadwal ↗</Link>}
           {!explore && <a href="#lamaran">Cek lamaran ↓</a>}
         </div>
@@ -116,7 +116,7 @@ export async function PerformerDashboard({ account, discipline }: { account: Acc
       </Panel>}
       <Panel id="kontrak" title="Kontrak berjalan" caption="TERAKHIR DIPERBARUI" empty="Belum ada kontrak berjalan.">
         {data?.running_contracts?.map(item => <li key={item.id}>
-          <strong>{item.title}</strong>
+          <strong>{portfolio ? <Link href={"/dashboard/booking/" + item.id}>{item.title} ↗</Link> : item.title}</strong>
           <small>{item.creator_name} · {item.agreed_price}</small>
           <small><mark>{statusLabels.get(item.contract_status) ?? item.contract_status}</mark>
             {item.deadline && item.deadline !== "-" && "Tenggat " + item.deadline}</small>
