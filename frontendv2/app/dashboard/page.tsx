@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { accountGet, requireAccount } from "@/lib/auth-server";
-import { canExploreOpportunities, roleLabel } from "@/lib/dashboard-role";
+import { canExploreOpportunities, performerRole, roleLabel } from "@/lib/dashboard-role";
+import { notFound } from "next/navigation";
+import { PerformerDashboard } from "./performer-dashboard";
 
 type OpportunityPreview = { id: string | number; title: string; location?: string | null; budget_range?: string | null };
 type DashboardOverview = { summary?: Record<string, string | number | null>; recommended_opportunities?: OpportunityPreview[]; project_needs?: unknown[]; incoming_proposals?: unknown[]; running_contracts?: unknown[]; activity_feed?: unknown[] };
@@ -16,6 +18,11 @@ export const metadata = { title: "Dashboard" };
 
 export default async function DashboardPage() {
   const account = await requireAccount("/dashboard");
+  const discipline = performerRole(account);
+  if (discipline) {
+    if (!account.permissions?.includes("view_dashboard")) notFound();
+    return <PerformerDashboard account={account} discipline={discipline} />;
+  }
   const overview = await accountGet<DashboardOverview>("client-dashboard/overview");
   const summary = overview?.summary || {};
   const role = String(account.role || "user").toLowerCase();

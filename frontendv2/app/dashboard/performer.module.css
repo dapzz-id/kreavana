@@ -1,0 +1,40 @@
+.workspace { overflow-wrap: anywhere; }
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 18px;
+}
+.panel { scroll-margin-top: 20px; min-width: 0; }
+.panel:target { outline: 2px solid #b08bdf; }
+.panel ul { list-style: none; margin: 0; padding: 0; }
+.panel li {
+  padding: 14px 0;
+  border-top: 1px solid #eee8f1;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.panel li > a { display: block; position: relative; padding-right: 26px; }
+.panel li b { position: absolute; top: 0; right: 0; color: #7925c5; font-size: 18px; }
+.panel small { display: block; margin-top: 5px; font-size: 12px; color: #6d607d; }
+.panel mark {
+  display: inline-block;
+  margin: 0 9px 3px 0;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  background: #f4edff;
+  color: #6820a9;
+}
+.panel details { margin-top: 6px; font-size: 12px; color: #63586f; }
+.panel summary, .panel button, .links a { cursor: pointer; color: #7121b9; font-weight: 700; }
+.panel a:hover, .links a:hover { color: #7020bb; text-decoration: underline; }
+.panel nav, .links { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.panel nav { justify-content: space-between; border-top: 1px solid #eee8f1; color: #695d77; font-size: 12px; }
+.panel button { padding: 12px 0; border: 0; background: transparent; font-size: 12px; }
+.panel button:disabled { color: #988fab; cursor: default; }
+.links { margin-top: 22px; gap: 24px; font-size: 13px; }
+@media (max-width: 1000px) {
+  .grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .panel { min-height: auto; }
+}

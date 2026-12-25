@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { Account } from "@/lib/auth-server";
-import { canExploreOpportunities, roleLabel } from "@/lib/dashboard-role";
+import { canExploreOpportunities, performerRole, roleLabel } from "@/lib/dashboard-role";
 
 function NavIcon({ name }: { name: "home" | "compass" | "people" | "work" }) {
   const path = name === "home" ? <><path d="m3 10 9-7 9 7v10H3z" /><path d="M9 20v-7h6v7" /></>
@@ -15,14 +15,20 @@ function NavIcon({ name }: { name: "home" | "compass" | "people" | "work" }) {
 }
 
 export function DashboardSidebar({ account }: { account: Account }) {
+  const performer = performerRole(account);
   const active = usePathname().startsWith("/dashboard/rekomendasi-peluang") ? "opportunities" : "overview";
-  const showOpportunities = canExploreOpportunities(account) && account.permissions?.includes("view_opportunities") !== false;
+  const showOpportunities = canExploreOpportunities(account) && (account.permissions?.includes("view_opportunities") ?? !performer);
   return <aside className="dash-sidebar">
     <Link className="dash-brand" href="/dashboard"><Image src="/kreavana-logo.png" alt="" width={38} height={38} /><strong>Kreavana</strong></Link>
     <div className="dash-sidebar-body">
-      <p className="dash-nav-caption">RUANG KERJA</p>
+      <p className="dash-nav-caption">{performer ? performer.label.toUpperCase() : "RUANG KERJA"}</p>
       <nav className="dash-nav" aria-label="Navigasi dashboard">
         <Link className={active === "overview" ? "active" : ""} href="/dashboard"><NavIcon name="home" /> Beranda</Link>
+        {performer && account.permissions?.includes("view_dashboard") && <>
+          <Link href="/dashboard#kontrak"><NavIcon name="work" /> Kontrak saya</Link>
+          <Link href="/dashboard#lamaran"><NavIcon name="people" /> Lamaran saya</Link>
+          {account.permissions.includes("manage_own_profile") && <Link href="/dashboard#portofolio"><NavIcon name="work" /> Portofolio</Link>}
+        </>}
         {showOpportunities && <Link className={active === "opportunities" ? "active" : ""} href="/dashboard/rekomendasi-peluang"><NavIcon name="compass" /> Rekomendasi peluang</Link>}
         <Link href="/kreator"><NavIcon name="people" /> Temukan kreator</Link>
         <Link href="/marketplace-karya"><NavIcon name="work" /> Marketplace karya</Link>
