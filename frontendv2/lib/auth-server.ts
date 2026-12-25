@@ -5,7 +5,22 @@ export const ACCESS_COOKIE = "kv_access";
 export const REFRESH_COOKIE = "kv_refresh";
 export const MFA_COOKIE = "kv_mfa";
 
-export type Account = { id: string | number; name: string; username?: string; role?: string; sub_role?: string | null; permissions?: string[] };
+export type AffiliatedOrganization = { id: string; name: string; username?: string; avatar_url?: string | null; institution_code?: string | null; organization_type?: string | null };
+export type AffiliationUnlinkPolicy = { can_unlink: boolean; is_sub_account: boolean; policy_source?: string | null; reason?: string | null };
+export type Account = {
+  id: string | number;
+  name: string;
+  username?: string;
+  role?: string;
+  sub_role?: string | null;
+  permissions?: string[];
+  institution_code?: string | null;
+  affiliated_institution_id?: string | null;
+  affiliated_institution?: AffiliatedOrganization | null;
+  affiliation_unlink_policy?: AffiliationUnlinkPolicy | null;
+  allow_member_unlink?: boolean | null;
+  is_institution_sub_account?: boolean;
+};
 type MeResponse = { status?: boolean; data?: { user?: Account } };
 
 export function authBackendUrl(path: string): URL {

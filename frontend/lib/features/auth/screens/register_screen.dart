@@ -1050,7 +1050,7 @@ class _RegisterScreenState extends State<RegisterScreen>
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Kode Instansi / Institusi (Opsional)',
+          'Kode Instansi / Institusi / Corporate (Opsional)',
           style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w600,
@@ -1071,7 +1071,7 @@ class _RegisterScreenState extends State<RegisterScreen>
             }
           },
           decoration: InputDecoration(
-            hintText: 'Contoh: INST-XXXXXXX',
+            hintText: 'Contoh: CORP-XXXXXXX / INST-XXXXXXX',
             hintStyle: TextStyle(fontSize: 12, color: subtitleColor),
             prefixIcon: Icon(
               Icons.account_balance_outlined,

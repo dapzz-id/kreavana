@@ -60,9 +60,9 @@ class ProfileController extends Controller
         }
 
         $referralCode = $user->ensureReferralCode();
-        $institutionCode = ($user->isInstitutionOrAgency() || $isInst) ? $user->ensureInstitutionCode() : null;
+        $institutionCode = ($user->isOrganizationAccount() || $isInst) ? $user->ensureInstitutionCode() : null;
         $affiliatedInst = $user->affiliated_institution_id
-            ? \App\Models\User::select(['id', 'name', 'username', 'avatar_url', 'institution_code'])->find($user->affiliated_institution_id)
+            ? \App\Models\User::select(['id', 'name', 'username', 'avatar_url', 'institution_code', 'role', 'sub_role'])->find($user->affiliated_institution_id)
             : null;
 
         $data = [
@@ -78,7 +78,10 @@ class ProfileController extends Controller
                 'username' => $affiliatedInst->username,
                 'avatar_url' => $affiliatedInst->avatar_url,
                 'institution_code' => $affiliatedInst->institution_code,
+                'organization_type' => app(\App\Services\AffiliationRatingService::class)->resolveOrganizationType($affiliatedInst),
             ] : null,
+            'affiliation_unlink_policy' => $user->affiliated_institution_id ? $user->resolveAffiliationUnlinkPolicy() : null,
+            'allow_member_unlink' => $user->isOrganizationAccount() ? (bool) ($user->allow_member_unlink ?? true) : null,
             'email' => $user->email,
             'phone' => $user->phone,
             'role' => $user->role->value,
@@ -298,6 +301,127 @@ class ProfileController extends Controller
         return response()->file($path, [
             'Content-Type' => $mime,
             'Cache-Control' => 'public, max-age=86400',
+        ]);
+    }
+
+    /**
+     * Link the authenticated member/user account to an institution or corporate via institution_code.
+     * POST /api/profile/affiliation/link
+     */
+    public function linkAffiliation(Request $request)
+    {
+        $user = $request->user();
+        if (!$user) {
+            return response()->json(['status' => false, 'message' => 'Unauthorized'], 401);
+        }
+
+        if ($user->isOrganizationAccount()) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Akun organisasi/corporate tidak dapat ditautkan sebagai anggota organisasi lain.',
+            ], 403);
+        }
+
+        if ($user->affiliated_institution_id !== null) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Akun Anda sudah terhubung dengan organisasi. Lepas tautan terlebih dahulu sebelum menautkan kode baru.',
+            ], 422);
+        }
+
+        $validated = $request->validate([
+            'institution_code' => ['required', 'string', 'max:24', 'regex:/^[A-Za-z0-9\-_]+$/'],
+        ]);
+
+        $normalized = strtoupper(trim($validated['institution_code']));
+        $targetOrg = \App\Models\User::whereRaw('UPPER(institution_code) = ?', [$normalized])->first();
+
+        if (!$targetOrg || !$targetOrg->isOrganizationAccount() || $targetOrg->id === $user->id) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Kode institusi/corporate tidak ditemukan atau tidak valid.',
+            ], 404);
+        }
+
+        $user->update([
+            'affiliated_institution_id' => $targetOrg->id,
+            'affiliated_at' => now(),
+        ]);
+        $user->refresh();
+
+        return response()->json([
+            'status' => true,
+            'message' => 'Akun berhasil ditautkan ke ' . $targetOrg->name . '.',
+            'data' => [
+                'affiliated_institution_id' => $targetOrg->id,
+                'affiliated_institution' => [
+                    'id' => $targetOrg->id,
+                    'name' => $targetOrg->name,
+                    'username' => $targetOrg->username,
+                    'avatar_url' => $targetOrg->avatar_url,
+                    'institution_code' => $targetOrg->institution_code,
+                    'organization_type' => app(\App\Services\AffiliationRatingService::class)->resolveOrganizationType($targetOrg),
+                ],
+                'affiliation_unlink_policy' => $user->resolveAffiliationUnlinkPolicy(),
+            ],
+        ]);
+    }
+
+    /**
+     * Self-unlink (e.g. resign) the authenticated user from their affiliated institution/corporate,
+     * respecting corporate/institution lock policies for organization-created sub-accounts.
+     * POST /api/profile/affiliation/unlink
+     */
+    public function unlinkAffiliation(Request $request)
+    {
+        $user = $request->user();
+        if (!$user) {
+            return response()->json(['status' => false, 'message' => 'Unauthorized'], 401);
+        }
+
+        if ($user->affiliated_institution_id === null) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Akun Anda belum terhubung dengan institusi atau corporate.',
+            ], 422);
+        }
+
+        $policy = $user->resolveAffiliationUnlinkPolicy();
+        if (!$policy['can_unlink']) {
+            return response()->json([
+                'status' => false,
+                'message' => $policy['reason'] ?? 'Pelepasan tautan mandiri tidak diizinkan oleh kebijakan organisasi.',
+                'data' => [
+                    'affiliation_unlink_policy' => $policy,
+                ],
+            ], 403);
+        }
+
+        \Illuminate\Support\Facades\DB::transaction(function () use ($user) {
+            $orgId = $user->affiliated_institution_id;
+
+            $user->update([
+                'affiliated_institution_id' => null,
+                'affiliated_at' => null,
+            ]);
+
+            \App\Models\InstitutionSubAccount::where('user_id', $user->id)
+                ->where('institution_id', $orgId)
+                ->where('is_active', true)
+                ->update([
+                    'is_active' => false,
+                    'unlinked_at' => now(),
+                ]);
+        });
+
+        return response()->json([
+            'status' => true,
+            'message' => 'Tautan akun dengan institusi/corporate berhasil dilepas.',
+            'data' => [
+                'affiliated_institution_id' => null,
+                'affiliated_institution' => null,
+                'affiliation_unlink_policy' => null,
+            ],
         ]);
     }
 }

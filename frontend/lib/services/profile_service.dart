@@ -165,4 +165,55 @@ class ProfileService {
       );
     }
   }
+
+  /// Tautkan akun pengguna ke kode institusi / corporate setelah registrasi
+  static Future<Map<String, dynamic>> linkAffiliation(String code) async {
+    return ApiService.post('profile/affiliation/link', {
+      'institution_code': code.trim().toUpperCase(),
+    });
+  }
+
+  /// Lepas tautan akun pengguna dari institusi / corporate (resign)
+  static Future<Map<String, dynamic>> unlinkAffiliation() async {
+    return ApiService.post('profile/affiliation/unlink', {});
+  }
+
+  /// Ambil daftar anggota terafiliasi (paginated) untuk akun corporate / institusi
+  static Future<Map<String, dynamic>> getAffiliates({
+    int page = 1,
+    int perPage = 10,
+  }) async {
+    return ApiService.get(
+      'institutions/affiliates?page=$page&per_page=$perPage',
+    );
+  }
+
+  /// Ubah kebijakan global corporate/institusi apakah sub-akun boleh self-unlink
+  static Future<Map<String, dynamic>> updateAffiliationPolicy(
+    bool allowMemberUnlink,
+  ) async {
+    return ApiService.put('institutions/affiliation-policy', {
+      'allow_member_unlink': allowMemberUnlink,
+    });
+  }
+
+  /// Ubah kebijakan self-unlink khusus untuk satu sub-akun buatan organisasi
+  static Future<Map<String, dynamic>> updateAffiliateMemberUnlinkPolicy(
+    String memberId,
+    bool? allowSelfUnlink,
+  ) async {
+    return ApiService.patch(
+      'institutions/affiliates/${Uri.encodeComponent(memberId)}/unlink-policy',
+      {'allow_self_unlink': allowSelfUnlink},
+    );
+  }
+
+  /// Lepas anggota terafiliasi oleh admin corporate / institusi
+  static Future<Map<String, dynamic>> removeAffiliateMember(
+    String memberId,
+  ) async {
+    return ApiService.delete(
+      'institutions/affiliates/${Uri.encodeComponent(memberId)}',
+    );
+  }
 }

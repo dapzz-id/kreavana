@@ -39,6 +39,11 @@ class UserModel {
   final String? affiliatedInstitutionName;
   final String? affiliatedInstitutionAvatarUrl;
   final String? affiliatedInstitutionCode;
+  final String? affiliatedOrganizationType;
+  final bool? allowMemberUnlink;
+  final bool? affiliationCanUnlink;
+  final bool affiliationIsSubAccount;
+  final String? affiliationUnlinkReason;
 
   static const List<String> defaultInstitutionPermissions = [
     'program_magang',
@@ -77,6 +82,11 @@ class UserModel {
     this.affiliatedInstitutionName,
     this.affiliatedInstitutionAvatarUrl,
     this.affiliatedInstitutionCode,
+    this.affiliatedOrganizationType,
+    this.allowMemberUnlink,
+    this.affiliationCanUnlink,
+    this.affiliationIsSubAccount = false,
+    this.affiliationUnlinkReason,
     this.createdAt,
     this.balance = 0.0,
     this.followersCount = 0,
@@ -290,6 +300,25 @@ class UserModel {
       affiliatedInstitutionCode: json['affiliated_institution'] is Map
           ? json['affiliated_institution']['institution_code']?.toString()
           : json['affiliated_institution_code']?.toString(),
+      affiliatedOrganizationType: json['affiliated_institution'] is Map
+          ? json['affiliated_institution']['organization_type']?.toString()
+          : json['affiliated_organization_type']?.toString(),
+      allowMemberUnlink: json['allow_member_unlink'] == null
+          ? null
+          : (json['allow_member_unlink'] == true ||
+              json['allow_member_unlink'] == 1),
+      affiliationCanUnlink: json['affiliation_unlink_policy'] is Map
+          ? (json['affiliation_unlink_policy']['can_unlink'] == true ||
+              json['affiliation_unlink_policy']['can_unlink'] == 1)
+          : null,
+      affiliationIsSubAccount: json['affiliation_unlink_policy'] is Map
+          ? (json['affiliation_unlink_policy']['is_sub_account'] == true ||
+              json['affiliation_unlink_policy']['is_sub_account'] == 1)
+          : (json['is_institution_sub_account'] == true ||
+              json['is_institution_sub_account'] == 1),
+      affiliationUnlinkReason: json['affiliation_unlink_policy'] is Map
+          ? json['affiliation_unlink_policy']['reason']?.toString()
+          : null,
       createdAt: json['created_at'],
       balance: json['balance'] != null
           ? double.parse(json['balance'].toString())
@@ -349,7 +378,9 @@ class UserModel {
           'name': affiliatedInstitutionName,
           'avatar_url': affiliatedInstitutionAvatarUrl,
           'institution_code': affiliatedInstitutionCode,
+          'organization_type': affiliatedOrganizationType,
         },
+      if (allowMemberUnlink != null) 'allow_member_unlink': allowMemberUnlink,
     };
   }
 
@@ -384,6 +415,12 @@ class UserModel {
     String? affiliatedInstitutionName,
     String? affiliatedInstitutionAvatarUrl,
     String? affiliatedInstitutionCode,
+    String? affiliatedOrganizationType,
+    bool? allowMemberUnlink,
+    bool? affiliationCanUnlink,
+    bool? affiliationIsSubAccount,
+    String? affiliationUnlinkReason,
+    bool clearAffiliation = false,
   }) {
     return UserModel(
       id: id ?? this.id,
@@ -416,14 +453,32 @@ class UserModel {
       twoFactorEnabled: twoFactorEnabled ?? this.twoFactorEnabled,
       referralCode: referralCode ?? this.referralCode,
       institutionCode: institutionCode ?? this.institutionCode,
-      affiliatedInstitutionId:
-          affiliatedInstitutionId ?? this.affiliatedInstitutionId,
-      affiliatedInstitutionName:
-          affiliatedInstitutionName ?? this.affiliatedInstitutionName,
-      affiliatedInstitutionAvatarUrl:
-          affiliatedInstitutionAvatarUrl ?? this.affiliatedInstitutionAvatarUrl,
-      affiliatedInstitutionCode:
-          affiliatedInstitutionCode ?? this.affiliatedInstitutionCode,
+      affiliatedInstitutionId: clearAffiliation
+          ? null
+          : (affiliatedInstitutionId ?? this.affiliatedInstitutionId),
+      affiliatedInstitutionName: clearAffiliation
+          ? null
+          : (affiliatedInstitutionName ?? this.affiliatedInstitutionName),
+      affiliatedInstitutionAvatarUrl: clearAffiliation
+          ? null
+          : (affiliatedInstitutionAvatarUrl ??
+              this.affiliatedInstitutionAvatarUrl),
+      affiliatedInstitutionCode: clearAffiliation
+          ? null
+          : (affiliatedInstitutionCode ?? this.affiliatedInstitutionCode),
+      affiliatedOrganizationType: clearAffiliation
+          ? null
+          : (affiliatedOrganizationType ?? this.affiliatedOrganizationType),
+      allowMemberUnlink: allowMemberUnlink ?? this.allowMemberUnlink,
+      affiliationCanUnlink: clearAffiliation
+          ? null
+          : (affiliationCanUnlink ?? this.affiliationCanUnlink),
+      affiliationIsSubAccount: clearAffiliation
+          ? false
+          : (affiliationIsSubAccount ?? this.affiliationIsSubAccount),
+      affiliationUnlinkReason: clearAffiliation
+          ? null
+          : (affiliationUnlinkReason ?? this.affiliationUnlinkReason),
     );
   }
 

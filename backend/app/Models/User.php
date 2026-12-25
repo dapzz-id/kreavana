@@ -13,7 +13,7 @@ use Illuminate\Notifications\Notifiable;
 use Tymon\JWTAuth\Contracts\JWTSubject;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 
-#[Fillable(['id', 'name', 'username', 'referral_code', 'referred_by_user_id', 'referred_at', 'institution_code', 'affiliated_institution_id', 'affiliated_at', 'email', 'avatar_url', 'phone', 'role', 'sub_role', 'is_creator_approved', 'is_suspended', 'suspended_until', 'suspend_reason', 'is_verified', 'verification_type', 'verified_at', 'nik', 'full_name_ktp', 'ktp_photo_url', 'selfie_photo_url', 'nib_number', 'nib_file_url', 'company_legal_status', 'company_npwp', 'company_legal_doc_url', 'company_verified_at', 'company_rejection_reason', 'photography_gear', 'photography_niches', 'photography_service_areas', 'eo_event_types', 'eo_audience_scale', 'eo_service_areas', 'video_gear', 'video_capabilities', 'video_niches', 'video_service_areas', 'wo_styles', 'wo_guest_scale', 'wo_service_types', 'wo_service_areas', 'institution_level', 'institution_majors', 'institution_partnership_focus', 'institution_region', 'editor_software', 'editor_specialties', 'editor_turnaround_sla', 'editor_output_formats', 'max_work_capacity', 'balance', 'last_online', 'used_storage_bytes', 'public_key', 'performance_boost', 'email_verified_at', 'email_verification_code_hash', 'email_verification_expires_at', 'email_verification_attempts', 'two_factor_enabled', 'two_factor_confirmed_at'])]
+#[Fillable(['id', 'name', 'username', 'referral_code', 'referred_by_user_id', 'referred_at', 'institution_code', 'affiliated_institution_id', 'affiliated_at', 'allow_member_unlink', 'email', 'avatar_url', 'phone', 'role', 'sub_role', 'is_creator_approved', 'is_suspended', 'suspended_until', 'suspend_reason', 'is_verified', 'verification_type', 'verified_at', 'nik', 'full_name_ktp', 'ktp_photo_url', 'selfie_photo_url', 'nib_number', 'nib_file_url', 'company_legal_status', 'company_npwp', 'company_legal_doc_url', 'company_verified_at', 'company_rejection_reason', 'photography_gear', 'photography_niches', 'photography_service_areas', 'eo_event_types', 'eo_audience_scale', 'eo_service_areas', 'video_gear', 'video_capabilities', 'video_niches', 'video_service_areas', 'wo_styles', 'wo_guest_scale', 'wo_service_types', 'wo_service_areas', 'institution_level', 'institution_majors', 'institution_partnership_focus', 'institution_region', 'editor_software', 'editor_specialties', 'editor_turnaround_sla', 'editor_output_formats', 'max_work_capacity', 'balance', 'last_online', 'used_storage_bytes', 'public_key', 'performance_boost', 'email_verified_at', 'email_verification_code_hash', 'email_verification_expires_at', 'email_verification_attempts', 'two_factor_enabled', 'two_factor_confirmed_at'])]
 #[Hidden(['remember_token', 'wallet_pin'])]
 class User extends Authenticatable implements JWTSubject
 {
@@ -32,6 +32,7 @@ class User extends Authenticatable implements JWTSubject
             'email_verification_expires_at' => 'datetime',
             'referred_at' => 'datetime',
             'affiliated_at' => 'datetime',
+            'allow_member_unlink' => 'boolean',
             'verified_at' => 'datetime',
             'last_online' => 'datetime',
             'max_work_capacity' => 'integer',
@@ -173,6 +174,23 @@ class User extends Authenticatable implements JWTSubject
     }
 
     /**
+     * Check if a given sub_role slug belongs to any eligible organization
+     * (Institusi Pendidikan, Instansi Pemerintah, atau Corporate).
+     */
+    public static function isOrganizationSlug(?string $slug): bool
+    {
+        if (static::isInstitutionOrAgencySlug($slug)) {
+            return true;
+        }
+        if ($slug === null || trim($slug) === '') {
+            return false;
+        }
+        return in_array(strtolower(trim($slug)), [
+            'corporate', 'company', 'business', 'perusahaan', 'bisnis', 'enterprise', 'b2b',
+        ], true);
+    }
+
+    /**
      * Check if user is eligible for an Institution / Agency code (Institusi Pendidikan atau Instansi Pemerintahan).
      */
     public function isInstitutionOrAgency(): bool
@@ -229,12 +247,29 @@ class User extends Authenticatable implements JWTSubject
     }
 
     /**
-     * Ensure an institution (sekolah/kampus) or government agency (instansi) account
+     * Resolve the institution_code prefix based on organization type.
+     */
+    public function resolveInstitutionCodePrefix(): string
+    {
+        if ($this->isInstitution()) {
+            return 'INST';
+        }
+        if ($this->isGovernment()) {
+            return 'GOV';
+        }
+        if ($this->isCorporate()) {
+            return 'CORP';
+        }
+        return 'ORG';
+    }
+
+    /**
+     * Ensure an eligible organization (institusi, instansi pemerintah, atau corporate)
      * has a unique institution_code persisted in the database.
      */
     public function ensureInstitutionCode(): ?string
     {
-        if (!$this->isInstitutionOrAgency()) {
+        if (!$this->isOrganizationAccount()) {
             return null;
         }
 
@@ -242,8 +277,7 @@ class User extends Authenticatable implements JWTSubject
             return (string) $this->institution_code;
         }
 
-        $prefix = $this->isInstitution() ? 'INST' : 'GOV';
-        $code = static::generateUniqueCode('institution_code', $prefix, 7);
+        $code = static::generateUniqueCode('institution_code', $this->resolveInstitutionCodePrefix(), 7);
         $this->institution_code = $code;
         if ($this->exists) {
             $this->saveQuietly();
@@ -258,9 +292,8 @@ class User extends Authenticatable implements JWTSubject
             if (empty($user->referral_code)) {
                 $user->referral_code = static::generateUniqueCode('referral_code', 'KRV', 7);
             }
-            if ($user->isInstitutionOrAgency() && empty($user->institution_code)) {
-                $prefix = $user->isInstitution() ? 'INST' : 'GOV';
-                $user->institution_code = static::generateUniqueCode('institution_code', $prefix, 7);
+            if ($user->isOrganizationAccount() && empty($user->institution_code)) {
+                $user->institution_code = static::generateUniqueCode('institution_code', $user->resolveInstitutionCodePrefix(), 7);
             }
         });
     }
@@ -433,6 +466,68 @@ class User extends Authenticatable implements JWTSubject
     public function institutionSubAccount()
     {
         return $this->hasOne(\App\Models\InstitutionSubAccount::class, 'user_id');
+    }
+
+    /**
+     * Resolve whether this user is allowed to self-unlink from their affiliated organization.
+     *
+     * Regular users who linked via institution_code may always self-unlink (e.g. resign).
+     * Sub-accounts created by a corporate/institution follow the per-member override
+     * (`allow_self_unlink`) or the parent organization's `allow_member_unlink` policy.
+     */
+    public function resolveAffiliationUnlinkPolicy(): array
+    {
+        if (empty($this->affiliated_institution_id)) {
+            return [
+                'can_unlink' => false,
+                'is_sub_account' => false,
+                'policy_source' => null,
+                'reason' => 'Akun Anda belum terhubung dengan institusi atau corporate.',
+            ];
+        }
+
+        $subAccount = \App\Models\InstitutionSubAccount::where('user_id', $this->id)
+            ->where('institution_id', $this->affiliated_institution_id)
+            ->where('is_active', true)
+            ->first();
+
+        $isSubAccount = $subAccount !== null;
+        if (!$isSubAccount) {
+            $legacyMember = \App\Models\InstitutionResource::where('resource_type', 'members')
+                ->where('user_id', $this->affiliated_institution_id)
+                ->where(function ($q) {
+                    $q->where('metadata->user_id', $this->id)
+                        ->orWhere('metadata->email', $this->email)
+                        ->orWhere('metadata->username', $this->username);
+                })
+                ->exists();
+            $isSubAccount = $legacyMember;
+        }
+
+        if (!$isSubAccount) {
+            return [
+                'can_unlink' => true,
+                'is_sub_account' => false,
+                'policy_source' => 'self_linked',
+                'reason' => null,
+            ];
+        }
+
+        if ($subAccount && $subAccount->allow_self_unlink !== null) {
+            $allowed = (bool) $subAccount->allow_self_unlink;
+        } else {
+            $org = static::select(['id', 'allow_member_unlink'])->find($this->affiliated_institution_id);
+            $allowed = $org ? (bool) ($org->allow_member_unlink ?? true) : true;
+        }
+
+        return [
+            'can_unlink' => $allowed,
+            'is_sub_account' => true,
+            'policy_source' => $allowed ? 'organization_allowed' : 'organization_locked',
+            'reason' => $allowed
+                ? null
+                : 'Akun ini dibuat oleh corporate/institusi dan kebijakan organisasi mengunci pelepasan tautan mandiri. Hubungi admin organisasi Anda.',
+        ];
     }
 
     public function subscriptions()

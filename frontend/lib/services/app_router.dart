@@ -10,6 +10,7 @@ import '../screens/main_navigation.dart';
 import '../models/user_model.dart';
 import '../screens/public_profile_screen.dart';
 import '../screens/profile_screen.dart';
+import '../screens/affiliation_management_screen.dart';
 import '../screens/security_settings_screen.dart';
 import '../screens/institution_workspace_screen.dart';
 import '../screens/tim_hak_akses_screen.dart';
@@ -87,6 +88,7 @@ class AppRoutes {
   // Institusi Pendidikan / Sekolah / Kampus
   static const profilAkun = '/profil-akun';
   static const profilInstitusi = '/profil-institusi';
+  static const afiliasiOrganisasi = '/afiliasi-organisasi';
   static const publicProfile = '/profil/:id';
   static const programMagang = '/program-magang';
   static const programMagangDetail = '/program-magang/:id';
@@ -629,6 +631,17 @@ final GoRouter appRouter = GoRouter(
     ),
 
     // ── Dedicated Standalone Pages with RBAC ─────────────────────────────
+    GoRoute(
+      path: AppRoutes.afiliasiOrganisasi,
+      name: 'afiliasi-organisasi',
+      builder: (context, state) {
+        final user = currentUserNotifier.value ?? UserModel.guest();
+        return AffiliationManagementScreen(
+          user: user,
+          onUserUpdated: (u) => currentUserNotifier.value = u,
+        );
+      },
+    ),
     GoRoute(
       path: AppRoutes.profilAkun,
       name: 'profil-akun',
