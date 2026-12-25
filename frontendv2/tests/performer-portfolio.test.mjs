@@ -1,19 +1,19 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { canManagePerformerPortfolio } from "../lib/dashboard-role.ts";
+import { canManagePerformer } from "../lib/dashboard-role.ts";
 import { prepareWork, validId, maxImage } from "../app/dashboard/portofolio/portfolio.ts";
 
 test("only performers with both permissions can manage a portfolio", () => {
   const permissions = ["view_dashboard", "manage_own_profile"];
   for (const sub_role of ["mc", "singer", "musician", "tukang_kendang", "talent", "voice_over"]) {
     const account = { role: "creator", sub_role, permissions };
-    assert.equal(canManagePerformerPortfolio(account), true);
+    assert.equal(canManagePerformer(account), true);
     for (const permission of permissions) {
-      assert.equal(canManagePerformerPortfolio({ ...account, permissions: [permission] }), false);
+      assert.equal(canManagePerformer({ ...account, permissions: [permission] }), false);
     }
-    assert.equal(canManagePerformerPortfolio({ ...account, role: "user" }), false);
+    assert.equal(canManagePerformer({ ...account, role: "user" }), false);
   }
-  assert.equal(canManagePerformerPortfolio({ role: "creator", sub_role: "editor", permissions }), false);
+  assert.equal(canManagePerformer({ role: "creator", sub_role: "editor", permissions }), false);
 });
 
 test("only UUID item identifiers are accepted", () => {

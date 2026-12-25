@@ -5,9 +5,6 @@ export type Work = {
   event_date?: string | null; location?: string | null; client_name?: string | null;
   image_url?: string | null;
 };
-
-
-
 export function validId(id: string) {
   return typeof id === "string" && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(id);
 }
@@ -27,15 +24,20 @@ export async function prepareWork(input: FormData) {
     }
     body.set(key, value);
   }
-  const file = input.get("image");
-  if (file instanceof File && file.size) {
+  const file = await readImage(input);
+  if (typeof file === "string") return file;
+  if (file) body.set("image", file, file.name);
+  return body;
+}
+
+export async function readImage(input: FormData) {
+    const file = input.get("image");
+    if (!(file instanceof File) || !file.size) return null;
     if (file.size > maxImage) return "Ukuran sampul maksimal 5 MB.";
     const bytes = Buffer.from(await file.slice(0, 12).arrayBuffer());
     const format = bytes.subarray(0, 3).toString("hex") === "ffd8ff" ? "jpeg"
       : bytes.subarray(0, 8).toString("hex") === "89504e470d0a1a0a" ? "png"
       : bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WEBP" ? "webp" : null;
     if (!format || file.type !== "image/" + format) return "Pilih gambar JPG, PNG, atau WebP yang valid.";
-    body.set("image", file, "cover." + format);
-  }
-  return body;
+    return new File([file], "cover." + format, { type: file.type });
 }

@@ -92,6 +92,8 @@ export async function PerformerDashboard({ account, discipline }: { account: Acc
         <strong>{discipline.label}</strong>
         <p>{portfolio && Array.isArray(works) && works.length + " karya di portofolio"}</p>
         {portfolio && <Link href="/dashboard/portofolio">Kelola portofolio <b>↗</b></Link>}
+        {portfolio && <Link href="/dashboard/profil-profesional">Profil profesional <b>↗</b></Link>}
+        {portfolio && <Link href="/dashboard/paket-layanan">Paket &amp; tarif <b>↗</b></Link>}
         <a href="#lamaran">Lamaran saya <b>↓</b></a>
       </aside>
     </section>
