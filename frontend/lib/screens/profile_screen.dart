@@ -1190,15 +1190,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
               isDark: isDark,
             ),
           ],
-          if (_currentUser.isInstitutionOrAgency &&
+          if (_currentUser.isOrganization &&
               _currentUser.institutionCode != null &&
               _currentUser.institutionCode!.isNotEmpty) ...[
             const SizedBox(height: 12),
             _buildCodeBox(
-              title: 'Kode Instansi / Institusi',
+              title: _currentUser.isCorporate
+                  ? 'Kode Corporate / Perusahaan'
+                  : 'Kode Instansi / Institusi',
               code: _currentUser.institutionCode!,
               subtitle:
-                  'Bagikan ke anggota/mahasiswa saat mendaftar agar rating mereka terakumulasi ke instansi Anda.',
+                  'Bagikan ke anggota/karyawan/mahasiswa saat mendaftar agar rating mereka terakumulasi ke organisasi Anda.',
               icon: Icons.account_balance_rounded,
               accentColor: const Color(0xFF2563EB),
               isDark: isDark,
@@ -1220,11 +1222,46 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
               ),
             ),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () => context.push(AppRoutes.afiliasiOrganisasi),
+                icon: const Icon(Icons.group_outlined, size: 17),
+                label: const Text('Kelola Anggota & Kebijakan Unlink'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFF2563EB),
+                  side: const BorderSide(color: Color(0xFF2563EB)),
+                  padding: const EdgeInsets.symmetric(vertical: 11),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+              ),
+            ),
           ],
           if (_currentUser.affiliatedInstitutionId != null &&
               (_currentUser.affiliatedInstitutionName?.isNotEmpty ?? false)) ...[
             const SizedBox(height: 12),
             _buildAffiliatedInstitutionBadge(isDark),
+          ] else if (!_currentUser.isOrganization && !_currentUser.isAdmin) ...[
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () => context.push(AppRoutes.afiliasiOrganisasi),
+                icon: const Icon(Icons.link_rounded, size: 17),
+                label: const Text('Tautkan Kode Corporate / Institusi'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFF0284C7),
+                  side: const BorderSide(color: Color(0xFF0284C7)),
+                  padding: const EdgeInsets.symmetric(vertical: 11),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+              ),
+            ),
           ],
         ],
       ),
@@ -1382,6 +1419,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                 ],
               ),
+            ),
+            TextButton(
+              onPressed: () => context.push(AppRoutes.afiliasiOrganisasi),
+              child: const Text('Kelola'),
             ),
             const Icon(
               Icons.chevron_right_rounded,
