@@ -1,13 +1,13 @@
 import { notFound } from "next/navigation";
 import { accountGet, requireAccount } from "@/lib/auth-server";
-import { canManagePerformer, performerRole } from "@/lib/dashboard-role";
+import { canApply, canManagePerformer, performerRole } from "@/lib/dashboard-role";
 import { ownsPackage, type Service, type Profile } from "./model";
 
 export async function requireProfessional(path: string) {
   const account = await requireAccount(path);
   const role = performerRole(account);
   if (!role || !canManagePerformer(account)) notFound();
-  return { id: account.id, role };
+  return { id: account.id, role, canAccessProjects: canApply(account) };
 }
 type Owner = Awaited<ReturnType<typeof requireProfessional>>;
 

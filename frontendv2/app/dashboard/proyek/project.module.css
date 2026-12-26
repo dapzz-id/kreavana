@@ -1,0 +1,15 @@
+.bar {display:block;width:100%;height:10px;margin:8px 0;accent-color:#dc2626}
+.links {display:grid;gap:12px;margin-top:20px}
+.links a {margin:0}
+.links a:last-child,.entry a {font-size:13px;color:#b91c1c;font-weight:700}
+.revision {background:#fff7ed;color:#9a3412;padding:16px;border-radius:12px}
+.entry {padding:16px 0}
+.entry+.entry {border-top:1px solid #eee}
+.form {max-width:660px;padding:clamp(15px,3vw,26px);border-radius:16px;background:white;border:1px solid #e5e5e5}
+.form fieldset {min-width:0;margin:0;border:none;padding:0}
+.form label {display:block;font-weight:700;margin-bottom:16px}
+.form :is(input,textarea,select) {width:100%;padding:12px;border-radius:9px;background:white;border:1px solid #ddd;display:block;margin-top:8px;font:inherit;font-weight:400;resize:vertical}
+.form footer {display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:20px}
+.form [role=alert] {color:#b91c1c}
+.form button:disabled {opacity:.6;cursor:default}
+@media(max-width:600px){.form :is(input,textarea,select){font-size:16px}}

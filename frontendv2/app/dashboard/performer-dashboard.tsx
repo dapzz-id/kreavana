@@ -95,6 +95,7 @@ export async function PerformerDashboard({ account, discipline }: { account: Acc
         {portfolio && <Link href="/dashboard/portofolio">Kelola portofolio <b>↗</b></Link>}
         {portfolio && <Link href="/dashboard/profil-profesional">Profil profesional <b>↗</b></Link>}
         {portfolio && <Link href="/dashboard/paket-layanan">Paket &amp; tarif <b>↗</b></Link>}
+        {canApply(account) && <Link href="/dashboard/proyek">Proyek berjalan <b>↗</b></Link>}
         {canApply(account) ? <Link href="/dashboard/lamaran">Lamaran &amp; penawaran <b>↗</b></Link> : <a href="#lamaran">Lamaran saya <b>↓</b></a>}
       </aside>
     </section>

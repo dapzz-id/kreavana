@@ -19,7 +19,8 @@ function NavIcon({ name }: { name: "home" | "compass" | "people" | "work" | "lin
 export function DashboardSidebar({ account }: { account: Account }) {
   const performer = performerRole(account);
   const pathname = usePathname();
-  const active = pathname.startsWith("/dashboard/lamaran") ? "applications"
+  const active = pathname.startsWith("/dashboard/proyek") ? "projects"
+    : pathname.startsWith("/dashboard/lamaran") ? "applications"
     : pathname.startsWith("/dashboard/booking") ? "booking"
     : pathname.startsWith("/dashboard/portofolio") ? "portfolio"
     : pathname.startsWith("/dashboard/kalender") ? "calendar"
@@ -41,6 +42,7 @@ export function DashboardSidebar({ account }: { account: Account }) {
             <Link className={active === "services" ? "active" : ""} href="/dashboard/paket-layanan"><NavIcon name="work" /> Paket &amp; tarif</Link>
           </>}
           {account.permissions.includes("manage_own_profile") && <Link className={active === "booking" ? "active" : ""} href="/dashboard/booking"><NavIcon name="work" /> Booking &amp; kontrak</Link>}
+          {canApply(account) && <Link className={active === "projects" ? "active" : ""} href="/dashboard/proyek"><NavIcon name="work" /> Proyek berjalan</Link>}
           {canApply(account) ? <Link className={active === "applications" ? "active" : ""} href="/dashboard/lamaran"><NavIcon name="people" /> Lamaran &amp; penawaran</Link> : <Link href="/dashboard#lamaran"><NavIcon name="people" /> Lamaran saya</Link>}
           {account.permissions.includes("manage_own_profile") && <Link className={active === "portfolio" ? "active" : ""} href="/dashboard/portofolio"><NavIcon name="work" /> Portofolio</Link>}
         </>}
