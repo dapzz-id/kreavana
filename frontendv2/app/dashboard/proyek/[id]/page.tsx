@@ -54,6 +54,7 @@ export default async function Detail({ params, searchParams }: {
         <div className={ui.links}>
           {permitted(c, a, "progres") && <Link className="dash-primary-link" href={path + "/progres"}>Perbarui progres ↗</Link>}
           {permitted(c, a, "kirim") && <Link className="dash-primary-link" href={path + "/kirim"}>Kirim hasil kerja ↗</Link>}
+          {a && c.opportunity_id && <Link href={"/dashboard/ulasan/" + c.opportunity_id}>Ulasan proyek ↗</Link>}
           <Link href={"/dashboard/booking/" + id}>Buka booking &amp; kontrak ↗</Link>
         </div>
       </aside>

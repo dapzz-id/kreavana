@@ -6,8 +6,9 @@ import { usePathname } from "next/navigation";
 import type { Account } from "@/lib/auth-server";
 import { canApply, canExploreOpportunities, performerRole, roleLabel } from "@/lib/dashboard-role";
 
-function NavIcon({ name }: { name: "home" | "compass" | "people" | "work" | "link" | "calendar" | "wallet" }) {
+function NavIcon({ name }: { name: "home" | "compass" | "people" | "work" | "link" | "calendar" | "wallet" | "star" }) {
   const path = name === "home" ? <><path d="m3 10 9-7 9 7v10H3z" /><path d="M9 20v-7h6v7" /></>
+    : name === "star" ? <path d="M12 3l3 6 6.5 1-4.8 4.6 1.2 6.4-5.9-3.1L6.1 21l1.2-6.4L2.5 10 9 9z" />
     : name === "wallet" ? <><rect x="3" y="6" width="18" height="14" rx="3" /><path d="M4 7l12-4v3m5 5h-6v4h6" /></>
     : name === "calendar" ? <><rect x="3" y="5" width="18" height="16" rx="3" /><path d="M7 3v4m10-4v4M3 10h18M7 15h3m4 0h3" /></>
     : name === "compass" ? <><circle cx="12" cy="12" r="9" /><path d="m15.5 8.5-2 5-5 2 2-5z" /></>
@@ -20,7 +21,8 @@ function NavIcon({ name }: { name: "home" | "compass" | "people" | "work" | "lin
 export function DashboardSidebar({ account }: { account: Account }) {
   const performer = performerRole(account);
   const pathname = usePathname();
-  const active = pathname.startsWith("/dashboard/dompet") ? "wallet"
+  const active = pathname.startsWith("/dashboard/ulasan") ? "reviews"
+    : pathname.startsWith("/dashboard/dompet") ? "wallet"
     : pathname.startsWith("/dashboard/proyek") ? "projects"
     : pathname.startsWith("/dashboard/lamaran") ? "applications"
     : pathname.startsWith("/dashboard/booking") ? "booking"
@@ -45,6 +47,7 @@ export function DashboardSidebar({ account }: { account: Account }) {
             <Link className={active === "services" ? "active" : ""} href="/dashboard/paket-layanan"><NavIcon name="work" /> Paket &amp; tarif</Link>
           </>}
           {account.permissions.includes("manage_own_profile") && <Link className={active === "booking" ? "active" : ""} href="/dashboard/booking"><NavIcon name="work" /> Booking &amp; kontrak</Link>}
+          {canApply(account) && <Link className={active === "reviews" ? "active" : ""} href="/dashboard/ulasan" prefetch={false}><NavIcon name="star" /> Ulasan &amp; reputasi</Link>}
           {canApply(account) && <Link className={active === "projects" ? "active" : ""} href="/dashboard/proyek"><NavIcon name="work" /> Proyek berjalan</Link>}
           {canApply(account) ? <Link className={active === "applications" ? "active" : ""} href="/dashboard/lamaran"><NavIcon name="people" /> Lamaran &amp; penawaran</Link> : <Link href="/dashboard#lamaran"><NavIcon name="people" /> Lamaran saya</Link>}
           {account.permissions.includes("manage_own_profile") && <Link className={active === "portfolio" ? "active" : ""} href="/dashboard/portofolio"><NavIcon name="work" /> Portofolio</Link>}

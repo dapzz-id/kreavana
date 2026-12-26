@@ -1,0 +1,39 @@
+.summary {display:grid;grid-template-columns:1fr 1.6fr 1fr;gap:14px;margin-bottom:24px}
+.summary>div,.form {background:white;border-radius:16px;border:1px solid #e5e5e5;padding:22px}
+.summary .score {background:#171717;color:white}
+.score,.punctual {display:grid;align-content:center;gap:10px;font-size:13px}
+.summary strong {font-size:34px;letter-spacing:-.04em}
+.summary b {color:#fbbf24}
+.chart a {display:grid;align-items:center;grid-template-columns:30px 1fr 25px;gap:10px;font-size:12px;font-weight:700;padding:6px}
+.chart a:hover,.chart [aria-current=true] {background:#fef2f2;color:#b91c1c;border-radius:6px}
+.chart progress {width:100%;height:10px;accent-color:#dc2626}
+.review {padding:20px 0}
+.review+.review {border-top:1px solid #eee}
+.review header,.form footer {display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
+.review b {color:#92400e;background:#fffbeb;border-radius:16px;padding:5px 10px;font-size:13px}
+.review small {color:#525252;display:block;margin-top:6px}
+.review a {font-size:13px;font-weight:700;color:#b91c1c}
+.form {max-width:650px}
+.form fieldset {border:none;margin:0;padding:0;min-width:0}
+.form legend,.form label {font-weight:700}
+.form fieldset>label {display:block;margin-bottom:16px}
+.form textarea,.form input[type=url] {display:block;background:white;font:inherit;font-weight:400;width:100%;padding:12px;border:1px solid #ddd;border-radius:9px;margin-top:8px;resize:vertical}
+.form .stars {display:flex;gap:4px}
+.stars label {position:relative;cursor:pointer}
+.stars input {position:absolute;opacity:0;width:100%;height:100%;cursor:pointer}
+.stars input:focus-visible+span {outline:2px solid #dc2626;border-radius:6px}
+.stars span {display:grid;place-items:center;width:42px;height:48px;font-size:34px;color:#aaa}
+.stars [data-lit=true] {color:#d97706}
+.form footer {border-top:1px solid #eee;margin-top:20px;padding-top:18px}
+.form [role=alert] {color:#b91c1c}
+@media(max-width:1050px){
+  .summary {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .summary>div {padding:15px}
+  .chart {grid-column:1/-1;grid-row:2}
+  .summary strong {font-size:26px}
+}
+@media(max-width:600px){
+  .form {padding:14px}
+  .form textarea,.form input[type=url] {font-size:16px}
+  .stars span {width:38px}
+}
