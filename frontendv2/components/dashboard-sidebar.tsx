@@ -6,8 +6,10 @@ import { usePathname } from "next/navigation";
 import type { Account } from "@/lib/auth-server";
 import { canApply, canExploreOpportunities, performerRole, roleLabel } from "@/lib/dashboard-role";
 
-function NavIcon({ name }: { name: "home" | "compass" | "people" | "work" | "link" | "calendar" | "wallet" | "star" }) {
+function NavIcon({ name }: { name: "home" | "compass" | "people" | "work" | "link" | "calendar" | "wallet" | "star" | "bell" | "chat" }) {
   const path = name === "home" ? <><path d="m3 10 9-7 9 7v10H3z" /><path d="M9 20v-7h6v7" /></>
+    : name === "chat" ? <path d="M4 4h16v13H9l-5 4zM8 9h8m-8 4h5" />
+    : name === "bell" ? <path d="M6 10a6 6 0 1 1 12 0v4l2 3H4l2-3zm4 10h4" />
     : name === "star" ? <path d="M12 3l3 6 6.5 1-4.8 4.6 1.2 6.4-5.9-3.1L6.1 21l1.2-6.4L2.5 10 9 9z" />
     : name === "wallet" ? <><rect x="3" y="6" width="18" height="14" rx="3" /><path d="M4 7l12-4v3m5 5h-6v4h6" /></>
     : name === "calendar" ? <><rect x="3" y="5" width="18" height="16" rx="3" /><path d="M7 3v4m10-4v4M3 10h18M7 15h3m4 0h3" /></>
@@ -21,7 +23,9 @@ function NavIcon({ name }: { name: "home" | "compass" | "people" | "work" | "lin
 export function DashboardSidebar({ account }: { account: Account }) {
   const performer = performerRole(account);
   const pathname = usePathname();
-  const active = pathname.startsWith("/dashboard/ulasan") ? "reviews"
+  const active = pathname.startsWith("/dashboard/chat") ? "chat"
+    : pathname.startsWith("/dashboard/notifikasi") ? "alerts"
+    : pathname.startsWith("/dashboard/ulasan") ? "reviews"
     : pathname.startsWith("/dashboard/dompet") ? "wallet"
     : pathname.startsWith("/dashboard/proyek") ? "projects"
     : pathname.startsWith("/dashboard/lamaran") ? "applications"
@@ -40,6 +44,8 @@ export function DashboardSidebar({ account }: { account: Account }) {
       <nav className="dash-nav" aria-label="Navigasi dashboard">
         <Link className={active === "overview" ? "active" : ""} href="/dashboard"><NavIcon name="home" /> Beranda</Link>
         {performer && account.permissions?.includes("view_dashboard") && <>
+          {account.permissions.includes("use_chat") && <Link className={active === "chat" ? "active" : ""} href="/dashboard/chat" prefetch={false}><NavIcon name="chat" /> Chat</Link>}
+          <Link className={active === "alerts" ? "active" : ""} href="/dashboard/notifikasi" prefetch={false}><NavIcon name="bell" /> Notifikasi</Link>
           {account.permissions.includes("manage_own_profile") && <>
             <Link className={active === "wallet" ? "active" : ""} href="/dashboard/dompet" prefetch={false}><NavIcon name="wallet" /> Pendapatan &amp; dompet</Link>
             <Link className={active === "calendar" ? "active" : ""} href="/dashboard/kalender"><NavIcon name="calendar" /> Kalender &amp; jadwal</Link>

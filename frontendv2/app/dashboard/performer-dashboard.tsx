@@ -55,10 +55,11 @@ export async function PerformerDashboard({ account, discipline }: { account: Acc
   const filters = new URLSearchParams({ limit: "12" });
   for (const slug of discipline.slugs) filters.append("sub_roles[]", slug);
 
-  const [overview, opportunities, works] = await Promise.all([
+  const [overview, opportunities, works, counts] = await Promise.all([
     accountGet<Overview>("client-dashboard/overview?role_type=creator"),
     explore ? accountGet<Opportunity[]>("opportunities?" + filters) : null,
     portfolio ? accountGet<Work[]>("portfolio") : null,
+    accountGet<{ unread_messages: number; unread_notifications: number }>("unread-count"),
   ]);
   // The public overview endpoint can also return a guest summary.
   const data = overview?.summary?.role_type === "creator" ? overview : null;
@@ -92,6 +93,8 @@ export async function PerformerDashboard({ account, discipline }: { account: Acc
         <span>AKSES CEPAT</span>
         <strong>{discipline.label}</strong>
         <p>{portfolio && Array.isArray(works) && works.length + " karya di portofolio"}</p>
+        {account.permissions?.includes("use_chat") && <Link href="/dashboard/chat" prefetch={false}>Chat <b>{counts?.unread_messages ? counts.unread_messages + " baru" : "↗"}</b></Link>}
+        <Link href="/dashboard/notifikasi" prefetch={false}>Notifikasi <b>{counts?.unread_notifications ? counts.unread_notifications + " baru" : "↗"}</b></Link>
         {portfolio && <Link href="/dashboard/portofolio">Kelola portofolio <b>↗</b></Link>}
         {portfolio && <Link href="/dashboard/profil-profesional">Profil profesional <b>↗</b></Link>}
         {portfolio && <Link href="/dashboard/dompet" prefetch={false}>Pendapatan &amp; dompet <b>↗</b></Link>}

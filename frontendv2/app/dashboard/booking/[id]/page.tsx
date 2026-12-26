@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { accountGet } from "@/lib/auth-server";
 import { requireProfessional } from "../../_professional/server";
 import { base, choices, dateText, day, group, label, owns, period, price, validId, type Contract } from "../model";
+import { Action } from "../../chat/controls";
 import { Controls } from "../controls";
 import s from "../booking.module.css";
 
@@ -63,6 +64,7 @@ export default async function BookingDetail({ params }: { params: Promise<{ id: 
         </dl>
         {c.contract_status === "draft" && c.creator_approved && <p>Menunggu persetujuan klien.</p>}
         {c.contract_status === "cancel_requested" && <p>Hanya penerima permintaan pembatalan yang bisa menyetujuinya.</p>}
+        {owner.canChat && <Action id={c.client_id} action="start" label="Chat dengan klien" />}
         {owner.canAccessProjects && <p><Link href={"/dashboard/proyek/" + id}>Progres &amp; hasil kerja ↗</Link></p>}
         <Controls id={id} version={c.updated_at} allowed={choices(c)} />
       </aside>

@@ -7,7 +7,7 @@ export async function requireProfessional(path: string) {
   const account = await requireAccount(path);
   const role = performerRole(account);
   if (!role || !canManagePerformer(account)) notFound();
-  return { id: account.id, role, canAccessProjects: canApply(account) };
+  return { id: account.id, role, canAccessProjects: canApply(account), canChat: account.permissions?.includes("use_chat") };
 }
 type Owner = Awaited<ReturnType<typeof requireProfessional>>;
 
