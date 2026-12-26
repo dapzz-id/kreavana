@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use App\Services\PerformerWallet;
 use App\Services\WalletService;
 use App\Http\Requests\TopupRequest;
 use App\Http\Requests\SimulatePayRequest;
@@ -56,33 +57,31 @@ class WalletController extends Controller
      */
     public function setPin(Request $request)
     {
-        $request->validate(['pin' => 'required|string|min:4|max:8']);
-
         $user = Auth::guard('api')->user();
-
-        if (!empty($user->wallet_pin)) {
+        $data = $request->validate(['pin' => PerformerWallet::supports($user)
+            ? ['required', 'string', 'regex:/^[0-9]{6,8}$/D'] : 'required|string|min:4|max:8']);
+        $updated = $user->newQuery()->whereKey($user->id)->whereNull('wallet_pin')
+            ->update(['wallet_pin' => Hash::make($data['pin'])]);
+        if (!$updated) {
             return $this->errorResponse('PIN wallet sudah diatur sebelumnya.', 422);
         }
-
-        $user->wallet_pin = Hash::make($request->pin);
-        $user->save();
-
         return $this->successResponse('PIN wallet berhasil diatur dan wallet diaktifkan.');
     }
 
-    /**
-     * POST /wallet/reset-pin
-     * Resets or updates the wallet PIN for the authenticated user.
-     */
     public function resetPin(Request $request)
     {
-        $request->validate(['pin' => 'required|string|min:4|max:8']);
-
         $user = Auth::guard('api')->user();
-
-        $user->wallet_pin = Hash::make($request->pin);
-        $user->save();
-
+        $performer = PerformerWallet::supports($user);
+        $data = $request->validate($performer ? [
+            'current_pin' => 'required|string|min:4|max:8',
+            'pin' => ['required', 'string', 'regex:/^[0-9]{6,8}$/D'],
+        ] : ['pin' => 'required|string|min:4|max:8']);
+        if ($performer) {
+            abort_unless($user->wallet_pin && Hash::check($data['current_pin'], $user->wallet_pin), 403);
+        }
+        $updated = $user->newQuery()->whereKey($user->id)->where('wallet_pin', $user->wallet_pin)
+            ->update(['wallet_pin' => Hash::make($data['pin'])]);
+        abort_unless($updated, 409);
         return $this->successResponse('PIN wallet berhasil diatur ulang.');
     }
 
@@ -146,6 +145,9 @@ class WalletController extends Controller
     {
         $user = Auth::guard('api')->user();
 
+        if (PerformerWallet::supports($user)) {
+            return $this->errorResponse('Ajukan penarikan melalui antrean dompet performer.', 409);
+        }
         try {
             $result = $this->walletService->withdraw($user->id, $request->validated());
             return $this->successResponse('Penarikan saldo berhasil diproses.', $result);

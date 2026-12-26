@@ -239,11 +239,18 @@ Route::middleware(['auth:api', 'user.not_suspended'])->group(function () {
     });
     // Wallet
     Route::prefix('wallet')->middleware(['permission:manage_own_profile', 'module:wallet_enabled'])->group(function () {
+        Route::prefix('performer')->middleware(['role:creator', 'permission:view_dashboard'])->group(function () {
+            $controller = App\Http\Controllers\PerformerWalletController::class;
+            Route::get('/', [$controller, 'index']);
+            Route::post('quote', [$controller, 'quote'])->middleware('throttle:30,1');
+            Route::post('requests', [$controller, 'store'])->middleware('throttle:5,1');
+            Route::delete('requests/{id}', [$controller, 'cancel'])->whereUuid('id')->middleware('throttle:10,1');
+        });
         Route::get('info', [WalletController::class, 'info']);
         Route::get('has-pin', [WalletController::class, 'hasPin']);
-        Route::post('set-pin', [WalletController::class, 'setPin']);
-        Route::post('reset-pin', [WalletController::class, 'resetPin']);
-        Route::post('verify-pin', [WalletController::class, 'verifyPin']);
+        Route::post('set-pin', [WalletController::class, 'setPin'])->middleware('throttle:5,1');
+        Route::post('reset-pin', [WalletController::class, 'resetPin'])->middleware('throttle:5,1');
+        Route::post('verify-pin', [WalletController::class, 'verifyPin'])->middleware('throttle:5,1');
         Route::get('fees', [WalletController::class, 'getFees']);
         Route::post('topup', [WalletController::class, 'topup']);
         Route::post('topup/simulate', [WalletController::class, 'simulatePay']);
@@ -593,6 +600,3 @@ Route::prefix('internal/v1')->middleware([\App\Http\Middleware\VerifyInternalSer
     Route::post('sessions/revoke', [\App\Http\Controllers\Internal\InternalAuthController::class, 'revokeSession']);
     Route::post('users/suspend', [\App\Http\Controllers\Internal\InternalAuthController::class, 'syncSuspension']);
 });
-
-
-

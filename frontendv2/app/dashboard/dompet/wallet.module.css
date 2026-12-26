@@ -1,0 +1,22 @@
+.cards {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:22px 0}
+.cards>div,.notice,.form {padding:22px;border-radius:16px;border:1px solid #e5e5e5;background:white}
+.cards>div {display:grid;gap:10px;font-size:13px}
+.cards>div:first-child {background:#171717;color:white}
+.cards strong {font-size:clamp(19px,2vw,28px);letter-spacing:-.04em}
+.cards a {font-weight:700;text-decoration:underline}
+.notice {background:#fffbeb;border-color:#fde68a}
+.row {display:grid;grid-template-columns:minmax(0,1fr) minmax(100px,35%);gap:12px;padding:18px 0}
+.row+.row {border-top:1px solid #eee}
+.row div:last-child {text-align:right}
+.row small {display:block;color:#626262;margin-top:6px}
+.form {max-width:590px}
+.form fieldset {border:none;min-width:0;padding:0;margin:0}
+.form label {display:block;font-weight:700;margin:18px 0}
+.form input,.form select {display:block;width:100%;padding:12px;border-radius:10px;font:inherit;font-weight:400;background:white;border:1px solid #ddd;margin-top:8px}
+.form dl {display:grid;grid-template-columns:auto 1fr;gap:12px;margin:20px 0}
+.form dd {text-align:right;font-weight:700}
+.form footer {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.form footer button[type=button],.notice form button {background:white;color:#b91c1c;border:1px solid #fecaca}
+.form [role=alert],.notice [role=alert] {color:#b91c1c}
+@media(max-width:1000px){.cards {grid-template-columns:1fr}}
+@media(max-width:600px){.form input,.form select {font-size:16px}.form {padding:15px}.row {font-size:13px}}
