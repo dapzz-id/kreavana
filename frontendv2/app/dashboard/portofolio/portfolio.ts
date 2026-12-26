@@ -4,6 +4,8 @@ export type Work = {
   id: string; title: string; category?: string | null; description?: string | null;
   event_date?: string | null; location?: string | null; client_name?: string | null;
   image_url?: string | null;
+  verification_status?: "self_reported" | "verified" | "unverified";
+  source?: "internal" | "external";
 };
 export function validId(id: string) {
   return typeof id === "string" && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(id);
@@ -27,6 +29,7 @@ export async function prepareWork(input: FormData) {
   const file = await readImage(input);
   if (typeof file === "string") return file;
   if (file) body.set("image", file, file.name);
+  else if (input.get("remove_cover") === "yes") body.set("image_url", "");
   return body;
 }
 

@@ -4,6 +4,7 @@ import { accountGet, type Account } from "@/lib/auth-server";
 import type { Opportunity } from "@/lib/api";
 import { canApply, type performerRole } from "@/lib/dashboard-role";
 import { PerformerList } from "./performer-list";
+import { root, validId, type Work } from "./portofolio/portfolio";
 import styles from "./performer.module.css";
 
 type Discipline = NonNullable<ReturnType<typeof performerRole>>;
@@ -16,7 +17,6 @@ type Application = {
   id: RecordId; opportunity_id: RecordId; opportunity_title: string;
   bid_price: string; status: string; created_at: string;
 };
-type Work = { id: RecordId; title: string; category?: string; location?: string; description?: string };
 type Overview = {
   summary: { role_type: string; total_projects: number; running_projects: number; proposals_count: number; favorites: number };
   running_contracts: Contract[];
@@ -136,7 +136,7 @@ export async function PerformerDashboard({ account, discipline }: { account: Acc
       </Panel>
       {portfolio && <Panel id="portofolio" title="Portofolio saya" caption="KARYA" empty="Belum ada karya di portofolio." manage>
         {Array.isArray(works) ? works.map(item => <li key={item.id}>
-          <strong>{item.title}</strong>
+          <strong>{validId(item.id) ? <Link href={root + "/" + item.id}>{item.title} ↗</Link> : item.title}</strong>
           <small>{[item.category, item.location].filter(Boolean).join(" · ")}</small>
           {item.description && <details><summary>Deskripsi karya</summary>{item.description}</details>}
         </li>) : undefined}

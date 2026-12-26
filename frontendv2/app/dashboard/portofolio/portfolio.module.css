@@ -22,6 +22,30 @@
 .form label { display: flex; flex-direction: column; gap: 8px; min-width: 0; font-size: 14px; font-weight: 700; }
 .form input, .form textarea { font: inherit; font-weight: 400; padding: 12px; background: var(--paper); border: 1px solid #ccc; border-radius: 9px; width: 100%; min-width: 0; }
 .form textarea { resize: vertical; }
+.form .clearCover { margin-top: 12px; flex-direction: row; align-items: center; }
+.clearCover input { width: auto; accent-color: var(--green); }
+.filters, .detail { background: white; border: 1px solid var(--line); border-radius: 16px; display: grid; }
+.filters { padding: 18px; gap: 12px; grid-template-columns: 1.5fr repeat(3,1fr) auto; align-items: end; }
+.filters label { display: grid; gap: 7px; min-width: 0; font-weight: 700; font-size: 13px; }
+.filters input, .filters select { min-width: 0; width: 100%; padding: 10px; height: 42px; background: var(--paper); border-radius: 9px; border: 1px solid var(--line); color: var(--ink); font: inherit; font-weight: 400; }
+.filters button { height: 42px; border: none; cursor: pointer; }
+.summary, .links { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.summary { margin: 16px 0; font-size: 14px; font-weight: 700; color: var(--green-2); }
+.summary a:hover { text-decoration: underline; }
+.detail { grid-template-columns: minmax(0, 1.6fr) minmax(0,1fr); overflow: hidden; }
+.detail .info { padding: clamp(20px, 3vw, 40px); }
+.detail dl { display: grid; grid-template-columns: auto 1fr; gap: 14px; font-size: 14px; margin: 24px 0 8px; border-top: 1px solid var(--line); padding-top: 22px; }
+.detail dt { color: var(--muted); }
+.detail dd { margin: 0; font-weight: 600; }
+.full { aspect-ratio: auto; min-height: clamp(280px, 52vw, 64vh); background: #171717; }
+.full img { object-fit: contain; }
+@media(max-width:1100px) {
+  .filters { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .detail { grid-template-columns: minmax(0,1fr); }
+}
+@media(max-width:580px) {
+  .filters label:first-child, .filters label:last-of-type, .filters button { grid-column: 1/-1; }
+}
 .form :focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
 .actions { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--line); font-size: 14px; }
 .actions button { border: 0; }

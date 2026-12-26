@@ -11,8 +11,9 @@ export function WorkEditor({ work }: { work?: Work }) {
   const [pending, start] = useTransition();
   const [error, setError] = useState("");
   const [preview, setPreview] = useState("");
+  const [removeCover, setRemoveCover] = useState(false);
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
-  const image = preview || (work?.image_url?.startsWith("https://") ? work.image_url : "");
+  const image = preview || (!removeCover && work?.image_url?.startsWith("https://") ? work.image_url : "");
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -49,7 +50,7 @@ export function WorkEditor({ work }: { work?: Work }) {
             <small>Ceritakan peranmu dalam maksimal 255 karakter.</small>
           </label>
         </div>
-        <label>Foto sampul
+        <div><label>Foto sampul
           <div className={styles.cover}>{image ? <Image src={image} alt="Pratinjau sampul" unoptimized fill referrerPolicy="no-referrer" /> : <span>+</span>}</div>
           <input name="image" type="file" accept="image/jpeg,image/png,image/webp" onChange={event => {
             const file = event.target.files?.[0];
@@ -60,6 +61,10 @@ export function WorkEditor({ work }: { work?: Work }) {
           }} />
           <small>JPG, PNG, atau WebP hingga 5 MB. Foto dapat dilihat publik.</small>
         </label>
+        {work?.image_url && !preview && <label className={styles.clearCover}>
+          <input type="checkbox" name="remove_cover" value="yes" checked={removeCover}
+            onChange={event => setRemoveCover(event.target.checked)} /> Lepas sampul dari karya
+        </label>}</div>
       </fieldset>
       {error && <p role="alert">{error}</p>}
       <div className={styles.actions}>
