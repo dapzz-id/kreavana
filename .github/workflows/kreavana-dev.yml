@@ -382,11 +382,20 @@ jobs:
 
       - name: Build Flutter Web Staging
         working-directory: frontend
+        env:
+          FRONTEND_STAGING_ENV: ${{ secrets.FRONTEND_STAGING_ENV }}
         run: |
+          set -euo pipefail
+          if [ -z "${FRONTEND_STAGING_ENV:-}" ]; then
+            echo "ERROR: GitHub Secret FRONTEND_STAGING_ENV belum diisi."
+            exit 1
+          fi
+          trap 'rm -f .env.staging.ci' EXIT
+          printf '%s\n' "$FRONTEND_STAGING_ENV" > .env.staging.ci
           flutter build web \
             --release \
             --dart-define=ENV=staging \
-            --dart-define-from-file=.env.staging \
+            --dart-define-from-file=.env.staging.ci \
             --no-wasm-dry-run
 
       - name: Upload & Update Flutter Web on VPS
