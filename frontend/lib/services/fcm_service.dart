@@ -2,7 +2,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
+import '../app/app_env.dart';
 import 'api_service.dart';
 import 'app_router.dart';
 import 'badge_service.dart';
@@ -116,7 +116,9 @@ class FCMService {
 
       // 5. Get FCM Token and save it to backend
       String? token = await _firebaseMessaging.getToken(
-        vapidKey: kIsWeb ? dotenv.env['FIREBASE_VAPID_KEY'] : null,
+        vapidKey: kIsWeb && AppEnv.firebaseVapidKey.isNotEmpty
+            ? AppEnv.firebaseVapidKey
+            : null,
       );
       if (token != null) {
         debugPrint('FCM Token: $token');

@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:dart_pusher_channels/dart_pusher_channels.dart';
 import 'dart:async';
 import 'badge_service.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
+import '../app/app_env.dart';
 import 'pusher_config.dart';
 
 class RealtimeService {
@@ -24,12 +24,7 @@ class RealtimeService {
 
       final options = PusherConfig.options;
 
-      final authEndpoint =
-          dotenv.env['API_BASE_URL']?.replaceAll(
-            '/api',
-            '/api/broadcasting/auth',
-          ) ??
-          'http://127.0.0.1:8000/api/broadcasting/auth';
+      final authEndpoint = AppEnv.broadcastingAuthEndpoint;
 
       int realtimeRetryCount = 0;
       _pusher = PusherChannelsClient.websocket(

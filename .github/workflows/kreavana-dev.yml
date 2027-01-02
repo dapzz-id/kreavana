@@ -386,6 +386,7 @@ jobs:
           flutter build web \
             --release \
             --dart-define=ENV=staging \
+            --dart-define-from-file=.env.staging \
             --no-wasm-dry-run
 
       - name: Upload & Update Flutter Web on VPS

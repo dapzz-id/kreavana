@@ -3,7 +3,7 @@ import 'package:dio/dio.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:flutter/foundation.dart';
 import 'package:kreavana/services/secure_storage_service.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
+import '../app/app_env.dart';
 import 'auth_session_state.dart';
 import 'encryption_service.dart';
 import 'multi_account_service.dart';
@@ -26,17 +26,10 @@ class DioClient {
   Completer<bool>? _refreshCompleter;
 
   // Change baseUrl according to environment
-  static String get baseUrl {
-    try {
-      if (dotenv.isInitialized) {
-        final envUrl = dotenv.env['API_BASE_URL'];
-        if (envUrl != null && envUrl.isNotEmpty) {
-          return envUrl;
-        }
-      }
-    } catch (_) {}
-    return 'http://127.0.0.1:8000/api';
-  }
+  static String get baseUrl =>
+      AppEnv.apiBaseUrl.isNotEmpty
+          ? AppEnv.apiBaseUrl
+          : 'http://127.0.0.1:8000/api';
 
   DioClient._internal() {
     final headers = <String, dynamic>{

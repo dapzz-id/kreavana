@@ -1,5 +1,5 @@
 import 'package:dio/dio.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
+import '../app/app_env.dart';
 import 'dio_client.dart';
 import 'system_settings_service.dart';
 
@@ -8,7 +8,7 @@ class ApiService {
 
   static String get hostIp => Uri.parse(DioClient.baseUrl).host;
 
-  static String get keyPusher => dotenv.env['PUSHER_KEY'] ?? '';
+  static String get keyPusher => AppEnv.pusherKey;
 
   /// Selesaikan URL gambar aset backend.
   ///
